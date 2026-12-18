@@ -23,3 +23,8 @@ web/node_modules/
 web/.next/
 web/out/
 web/.env*.local
+
+# Desktop build output
+build/
+dist/
+*.spec
