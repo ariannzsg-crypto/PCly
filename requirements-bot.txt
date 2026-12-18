@@ -1,0 +1,3 @@
+# PCly Master Bot (server-side only)
+python-telegram-bot>=21.0
+httpx>=0.27

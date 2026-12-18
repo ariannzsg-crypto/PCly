@@ -1,0 +1,114 @@
+# PCly — Control Everything. From Anywhere.
+
+PCly is a remote PC control ecosystem made of four parts:
+
+| Part | Folder | Stack | What it does |
+| --- | --- | --- | --- |
+| PCly Core | `server/` | FastAPI, SQLAlchemy async, WebSocket | Accounts, devices, realtime relay, connection codes, notifications, email |
+| PCly Desktop | `desktop/` | Python, PySide6 | Windows agent + glass UI: telemetry, hardware, gaming, recording, RGB, fans, network, files |
+| PCly Web | `web/` | Next.js 15, React 19, TypeScript | Browser control panel with themes, fa/en, RTL/LTR |
+| PCly Master Bot | `telegram_bot/` | python-telegram-bot | Telegram control, connection codes, approvals, reports |
+
+Shared code lives in `shared/` (`protocol.py`, `themes.json`).
+
+## Requirements
+
+- Windows 10/11
+- Python 3.11 (a virtual environment is already at `.venv/`)
+- Node.js 20+ for the web panel
+- Optional: FFmpeg (recording, screenshots), OpenRGB (RGB lighting), LibreHardwareMonitor DLL + pythonnet (temperatures, clocks, fan control)
+
+## Quick start (local)
+
+All commands run from the `PCly/` folder.
+
+1. Configuration: copy `.env.example` to `.env` and fill values. Never commit `.env`.
+
+2. Server:
+
+   ```bash
+   .venv/Scripts/python.exe -m uvicorn server.main:app --host 127.0.0.1 --port 8000
+   ```
+
+3. Web panel:
+
+   ```bash
+   cd web
+   npm install
+   npm run dev
+   ```
+
+   Open http://localhost:3000. The UI language is English by default; use the language button for Persian (RTL).
+
+4. Desktop app:
+
+   ```bash
+   .venv/Scripts/python.exe -m desktop.main
+   ```
+
+5. Telegram bot (needs `BOT_TOKEN` and `PCLY_BOT_API_SECRET` in the environment):
+
+   ```bash
+   .venv/Scripts/python.exe -m telegram_bot.master_bot.main
+   ```
+
+## Linking a computer
+
+1. In the desktop app open **Device Connection** and press **New request**. A 6-character request code is shown.
+2. In the bot send `/connect` to get a 12-character connection code, or send the 6-character request code to approve that request.
+3. Enter the connection code in the desktop app and press **Connect this PC**.
+4. The computer receives its own device credential. You can revoke it later from the bot or the web panel.
+
+## Environment variables
+
+See `.env.example` for the full list. Important ones:
+
+- `DATABASE_URL` — SQLite locally, PostgreSQL in production (`postgresql+asyncpg://...`)
+- `JWT_SECRET`, `BOT_API_SECRET` — long random strings
+- `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `EMAIL_ENABLED`, `PUBLIC_WEB_URL` — email notifications
+- `BOT_TOKEN` — Telegram bot token (bot process only)
+- `NEXT_PUBLIC_PCLY_API_URL`, `NEXT_PUBLIC_PCLY_WS_URL` — web panel endpoints
+
+## What is real and what is not
+
+Real and tested:
+
+- Accounts, login, refresh tokens, sessions, activity log
+- One-time connection codes (expiring, revocable, attempt-limited, single-use)
+- Device credentials, per-user device isolation, realtime WebSocket relay
+- Telemetry from psutil (CPU, RAM, disk, network, uptime) and LibreHardwareMonitor when present
+- FFmpeg recording, pause/resume, screenshots, file manager
+- OpenRGB lighting control when OpenRGB is installed
+- Fan control only when LibreHardwareMonitor exposes control channels
+- Windows power actions (with confirmation), scheduling, startup apps
+- Themes (Midnight Glass default, Cyberpunk Neon and 6 more), custom themes, import/export, fa/en
+
+Shown honestly as **Unavailable** or **Coming Soon**:
+
+- FPS and frame time (needs PresentMon)
+- Per-app network usage (needs an ETW driver)
+- Instant Replay
+- GPU tuning controls (overclock, voltage, power limit, undervolt, stability test)
+- RGB speed/brightness sliders are stored in the PCly profile; OpenRGB CLI applies color and mode only
+- Sensors or fan channels that the hardware or LibreHardwareMonitor does not expose
+
+## Tests
+
+```bash
+.venv/Scripts/python.exe -m pytest tests -q
+cd web && npm run build
+```
+
+## Documentation
+
+- `docs/ARCHITECTURE.md` — components, data flow, protocol
+- `docs/SECURITY.md` — auth, isolation, confirmations, secrets
+- `docs/API.md` — REST and WebSocket endpoints
+- `docs/DEPLOYMENT.md` — Render (server + PostgreSQL), Vercel (web), bot hosting
+
+## Security notes
+
+- Keep `.env` out of git. Rotate any key that was shared in chat or logs.
+- The bot token is used only by the bot process.
+- Device credentials are stored hashed on the server.
+- Sensitive actions (power, delete, move, recording start/stop, fan changes) require explicit confirmation and are validated on the server and on the agent.

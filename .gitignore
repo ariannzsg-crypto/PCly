@@ -1,0 +1,25 @@
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Local data
+pcly.db
+*.db
+storage/
+*.log
+
+# Desktop local files
+.pcly_history.json
+
+# Web
+web/node_modules/
+web/.next/
+web/out/
+web/.env*.local

@@ -1,0 +1,181 @@
+{
+  "default": "midnight-glass",
+  "themes": [
+    {
+      "id": "midnight-glass",
+      "name": { "en": "Midnight Glass", "fa": "شیشه نیمه‌شب" },
+      "mode": "dark",
+      "colors": {
+        "bg": "#060608",
+        "bgAlt": "#0f0f14",
+        "surface": "rgba(26, 26, 34, 0.58)",
+        "surfaceStrong": "rgba(18, 18, 24, 0.82)",
+        "text": "#f6f1e9",
+        "muted": "#a8a29a",
+        "primary": "#ff7a1a",
+        "secondary": "#2c2c35",
+        "accent": "#ffb347",
+        "border": "rgba(255, 138, 48, 0.26)",
+        "glow": "rgba(255, 122, 26, 0.55)",
+        "success": "#3ddc97",
+        "warning": "#ffc857",
+        "danger": "#ff4d5a",
+        "gradient": ["#ff7a1a", "#ff3d00", "#ffb347"]
+      }
+    },
+    {
+      "id": "cyberpunk-neon",
+      "name": { "en": "Cyberpunk Neon", "fa": "سایبرپانک نئون" },
+      "mode": "dark",
+      "colors": {
+        "bg": "#0a0418",
+        "bgAlt": "#140a2e",
+        "surface": "rgba(32, 16, 62, 0.55)",
+        "surfaceStrong": "rgba(22, 10, 46, 0.82)",
+        "text": "#f4ecff",
+        "muted": "#b9a6e0",
+        "primary": "#b026ff",
+        "secondary": "#ff2bd6",
+        "accent": "#22d3ff",
+        "border": "rgba(176, 38, 255, 0.38)",
+        "glow": "rgba(255, 43, 214, 0.55)",
+        "success": "#38ffb0",
+        "warning": "#ffe066",
+        "danger": "#ff3b6b",
+        "gradient": ["#b026ff", "#ff2bd6", "#22d3ff"]
+      }
+    },
+    {
+      "id": "arctic-glass",
+      "name": { "en": "Arctic Glass", "fa": "شیشه قطبی" },
+      "mode": "light",
+      "colors": {
+        "bg": "#eef5fb",
+        "bgAlt": "#dbe9f6",
+        "surface": "rgba(255, 255, 255, 0.62)",
+        "surfaceStrong": "rgba(255, 255, 255, 0.86)",
+        "text": "#12233a",
+        "muted": "#58708c",
+        "primary": "#2f9cf4",
+        "secondary": "#8fb6d9",
+        "accent": "#7fe0ff",
+        "border": "rgba(120, 170, 220, 0.38)",
+        "glow": "rgba(80, 180, 255, 0.45)",
+        "success": "#1fa97a",
+        "warning": "#c98a12",
+        "danger": "#e0455a",
+        "gradient": ["#7fe0ff", "#2f9cf4", "#c6d8ee"]
+      }
+    },
+    {
+      "id": "emerald-matrix",
+      "name": { "en": "Emerald Matrix", "fa": "ماتریس زمردی" },
+      "mode": "dark",
+      "colors": {
+        "bg": "#03110b",
+        "bgAlt": "#072015",
+        "surface": "rgba(10, 42, 28, 0.55)",
+        "surfaceStrong": "rgba(6, 28, 18, 0.84)",
+        "text": "#e3ffe9",
+        "muted": "#8fc9a4",
+        "primary": "#10d97a",
+        "secondary": "#0b5d3a",
+        "accent": "#7dffb2",
+        "border": "rgba(16, 217, 122, 0.3)",
+        "glow": "rgba(16, 217, 122, 0.5)",
+        "success": "#3dff9a",
+        "warning": "#e6d34a",
+        "danger": "#ff5d6c",
+        "gradient": ["#10d97a", "#0b8f55", "#7dffb2"]
+      }
+    },
+    {
+      "id": "crimson-gaming",
+      "name": { "en": "Crimson Gaming", "fa": "گیمینگ سرخ" },
+      "mode": "dark",
+      "colors": {
+        "bg": "#080506",
+        "bgAlt": "#160a0c",
+        "surface": "rgba(38, 16, 20, 0.58)",
+        "surfaceStrong": "rgba(25, 8, 12, 0.85)",
+        "text": "#fff0f0",
+        "muted": "#c49a9d",
+        "primary": "#ff2038",
+        "secondary": "#7a1220",
+        "accent": "#ff7a85",
+        "border": "rgba(255, 32, 56, 0.34)",
+        "glow": "rgba(255, 32, 56, 0.55)",
+        "success": "#3ddc97",
+        "warning": "#ffb347",
+        "danger": "#ff2038",
+        "gradient": ["#ff2038", "#8f0d1e", "#ff7a85"]
+      }
+    },
+    {
+      "id": "ocean-depth",
+      "name": { "en": "Ocean Depth", "fa": "اعماق اقیانوس" },
+      "mode": "dark",
+      "colors": {
+        "bg": "#03101f",
+        "bgAlt": "#06213a",
+        "surface": "rgba(10, 42, 68, 0.56)",
+        "surfaceStrong": "rgba(5, 28, 48, 0.84)",
+        "text": "#e6f7ff",
+        "muted": "#8fb4cc",
+        "primary": "#19c7d9",
+        "secondary": "#155e9c",
+        "accent": "#6ff0f7",
+        "border": "rgba(25, 199, 217, 0.3)",
+        "glow": "rgba(25, 199, 217, 0.5)",
+        "success": "#35e0b0",
+        "warning": "#ffd166",
+        "danger": "#ff5d7a",
+        "gradient": ["#19c7d9", "#155e9c", "#6ff0f7"]
+      }
+    },
+    {
+      "id": "amoled-black",
+      "name": { "en": "AMOLED Black", "fa": "مشکی خالص" },
+      "mode": "dark",
+      "colors": {
+        "bg": "#000000",
+        "bgAlt": "#060606",
+        "surface": "rgba(18, 18, 18, 0.7)",
+        "surfaceStrong": "rgba(8, 8, 8, 0.92)",
+        "text": "#f2f2f2",
+        "muted": "#8f8f8f",
+        "primary": "#ffffff",
+        "secondary": "#3a3a3a",
+        "accent": "#d0d0d0",
+        "border": "rgba(255, 255, 255, 0.14)",
+        "glow": "rgba(255, 255, 255, 0.25)",
+        "success": "#3ddc97",
+        "warning": "#ffc857",
+        "danger": "#ff4d5a",
+        "gradient": ["#ffffff", "#9a9a9a", "#3a3a3a"]
+      }
+    },
+    {
+      "id": "aurora",
+      "name": { "en": "Aurora", "fa": "شفق قطبی" },
+      "mode": "dark",
+      "colors": {
+        "bg": "#050a16",
+        "bgAlt": "#0b1830",
+        "surface": "rgba(20, 34, 62, 0.5)",
+        "surfaceStrong": "rgba(10, 20, 40, 0.82)",
+        "text": "#f0f8ff",
+        "muted": "#9db4d4",
+        "primary": "#39ffb0",
+        "secondary": "#7c5cff",
+        "accent": "#ff6ad5",
+        "border": "rgba(120, 200, 255, 0.3)",
+        "glow": "rgba(90, 255, 190, 0.45)",
+        "success": "#39ffb0",
+        "warning": "#ffe066",
+        "danger": "#ff5d7a",
+        "gradient": ["#39ffb0", "#3fa9ff", "#7c5cff", "#ff6ad5"]
+      }
+    }
+  ]
+}
