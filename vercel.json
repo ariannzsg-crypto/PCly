@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "fastapi",
+  "regions": ["fra1"],
+  "functions": {
+    "app.py": {
+      "maxDuration": 300,
+      "excludeFiles": "{web/**,desktop/**,telegram_bot/**,tests/**,docs/**,*.md,requirements-bot.txt,requirements-desktop.txt}"
+    }
+  }
+}

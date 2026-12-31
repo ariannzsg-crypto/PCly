@@ -1,6 +1,17 @@
 """Server configuration loaded from environment variables."""
+import os
+import tempfile
 from functools import lru_cache
+
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+def default_storage_dir() -> str:
+    """Vercel functions only get a writable /tmp directory."""
+    if os.environ.get("VERCEL"):
+        return os.path.join(tempfile.gettempdir(), "pcly-storage")
+    return "./storage"
 
 
 class Settings(BaseSettings):
@@ -16,7 +27,7 @@ class Settings(BaseSettings):
     connect_request_ttl_seconds: int = 900
     bot_login_code_ttl_seconds: int = 300
     account_link_ttl_seconds: int = 600
-    storage_dir: str = "./storage"
+    storage_dir: str = Field(default_factory=default_storage_dir)
     allowed_origins: str = "*"
     relay_public_url: str = "ws://127.0.0.1:8000"
     command_timeout_seconds: float = 25.0
