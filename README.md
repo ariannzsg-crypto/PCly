@@ -59,6 +59,17 @@ All commands run from the `PCly/` folder.
 3. Enter the connection code in the desktop app and press **Connect this PC**.
 4. The computer receives its own device credential. You can revoke it later from the bot or the web panel.
 
+## Desktop in-app updates
+
+The desktop app checks GitHub Releases (`ariannzsg-crypto/PCly`, `/releases/latest`) against `APP_VERSION` in `desktop/core/config.py`.
+
+- **Settings → Updates** shows the current version, a **Check for updates** button and clear states: checking, up to date, update available (version, release notes, asset size), downloading with progress, ready to install and error messages.
+- On startup the app checks silently in the background; when a newer release exists, a dismissible banner appears above the page and opens **Settings → Updates**.
+- The release asset `PCly.exe` is downloaded to `<config dir>/updates/` (for example `%APPDATA%\PCly\updates`) with progress and a Cancel button. The file size is verified, and the SHA-256 is verified when the release ships a checksum asset (`PCly.exe.sha256`, `SHA256SUMS.txt`, `checksums.txt`, ...).
+- Installing always asks for confirmation. A packaged Windows build launches a hidden detached PowerShell helper that waits for PCly to exit, renames the running `PCly.exe` to `PCly.old.exe`, moves the new exe into place, starts it, and removes the backup; if the swap fails it rolls back to the old exe. Leftover backups and `.part` files are cleaned on the next start.
+- When running from source (`sys.frozen` is false), automatic installation is disabled: the app explains this and offers to open the release page instead.
+- Optional: set `GITHUB_TOKEN` in the environment to raise GitHub API rate limits. Network errors, timeouts, rate limits and malformed responses are reported in the UI without blocking the app.
+
 ## Environment variables
 
 See `.env.example` for the full list. Important ones:
@@ -82,6 +93,7 @@ Real and tested:
 - Fan control only when LibreHardwareMonitor exposes control channels
 - Windows power actions (with confirmation), scheduling, startup apps
 - Themes (Midnight Glass default, Cyberpunk Neon and 6 more), custom themes, import/export, fa/en
+- In-app update check against GitHub Releases, verified download and swap-on-restart self-install for the packaged Windows exe
 
 Shown honestly as **Unavailable** or **Coming Soon**:
 
