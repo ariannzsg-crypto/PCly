@@ -8,7 +8,20 @@ from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import QComboBox, QDialog, QHBoxLayout, QInputDialog, QLineEdit, QTreeWidgetItem, QVBoxLayout
 
 from ...core.i18n import t
-from ..widgets import ScrollPage, card, confirm_dialog, hbox, make_button, make_label, scroll_tree, set_tone
+from ..widgets import (
+    ScrollPage,
+    card,
+    card_with_actions,
+    confirm_dialog,
+    empty_state,
+    hbox,
+    make_badge,
+    make_button,
+    make_label,
+    scroll_tree,
+    set_tone,
+    theme_colors,
+)
 from ..workers import run_async
 from .common import error_text, fmt_bytes, fmt_num, fmt_time
 
@@ -21,60 +34,70 @@ class FilesPage(ScrollPage):
         self.lang = main.lang
         self._busy = False
         self._files: list[dict] = []
+        theme = getattr(main, "_theme", None)
+        colors = theme_colors(theme)
 
-        self.page_title(t("files.title", self.lang), t("files.subtitle", self.lang))
+        header = self.page_title(t("files.title", self.lang), t("files.subtitle", self.lang))
+        self.refresh_btn = make_button(
+            t("common.refresh", self.lang), on_click=self.refresh, icon="refresh", icon_color=colors["text"]
+        )
+        header.add_action(self.refresh_btn)
+
+        filters_card, filters_layout = card()
+        filters_layout.setContentsMargins(12, 10, 12, 10)
         self.kind_combo = QComboBox()
-        self.kind_combo.addItem("All", "all")
+        self.kind_combo.addItem(t("common.all", self.lang), "all")
         self.kind_combo.addItem(t("files.recordings", self.lang), "recordings")
         self.kind_combo.addItem(t("files.screenshots", self.lang), "screenshots")
         self.search = QLineEdit()
         self.search.setPlaceholderText(t("common.search", self.lang))
         self.search.returnPressed.connect(self.refresh)
         self.sort_combo = QComboBox()
-        for label, value in (("Date", "date"), ("Size", "size"), ("Name", "name")):
+        for label, value in (
+            (t("files.sort_date", self.lang), "date"),
+            (t("files.sort_size", self.lang), "size"),
+            (t("files.sort_name", self.lang), "name"),
+        ):
             self.sort_combo.addItem(label, value)
         self.order_combo = QComboBox()
-        self.order_combo.addItem("Newest first", "desc")
-        self.order_combo.addItem("Oldest first", "asc")
-        self.refresh_btn = make_button(t("common.refresh", self.lang), on_click=self.refresh, icon="refresh", icon_color=self._text_color())
+        self.order_combo.addItem(t("files.order_newest", self.lang), "desc")
+        self.order_combo.addItem(t("files.order_oldest", self.lang), "asc")
         filters = QHBoxLayout()
         filters.setSpacing(8)
         filters.addWidget(self.kind_combo)
         filters.addWidget(self.search, 1)
         filters.addWidget(self.sort_combo)
         filters.addWidget(self.order_combo)
-        filters.addWidget(self.refresh_btn)
-        self.add_layout(filters)
+        filters_layout.addLayout(filters)
+        self.add(filters_card)
 
         self.info_label = make_label("", "Muted", wrap=True)
         self.add(self.info_label)
 
-        list_card, list_layout = card(t("files.library", self.lang))
+        self.count_badge = make_badge("0", "muted")
+        list_card, list_layout = card_with_actions(t("files.library", self.lang), "", [self.count_badge])
         self.tree = scroll_tree()
         self.tree.setColumnCount(5)
-        self.tree.setHeaderLabels(["Name", "Kind", "Size", "Modified", "Path"])
+        self.tree.setHeaderLabels([
+            t("files.col_name", self.lang), t("files.col_kind", self.lang), t("files.col_size", self.lang),
+            t("files.col_modified", self.lang), t("files.col_path", self.lang),
+        ])
         self.tree.setMinimumHeight(300)
         self.tree.itemSelectionChanged.connect(self._update_buttons)
         list_layout.addWidget(self.tree)
-        self.empty_label = make_label(t("files.empty", self.lang), "Muted")
-        self.empty_label.setAlignment(Qt.AlignCenter)
-        self.empty_label.setMinimumHeight(160)
+        self.empty_label = empty_state("files", t("files.empty", self.lang), theme=theme)
         self.empty_label.setVisible(False)
         list_layout.addWidget(self.empty_label)
-        self.preview_btn = make_button("Preview", on_click=self.preview)
-        self.delete_btn = make_button(t("common.delete", self.lang), "Danger", self.delete_selected)
-        self.move_btn = make_button("Move", on_click=self.move_selected)
-        self.telegram_btn = make_button(t("files.send_telegram", self.lang), on_click=self.send_telegram)
+        self.preview_btn = make_button(t("files.preview", self.lang), on_click=self.preview, icon="monitor", icon_color=colors["text"])
+        self.delete_btn = make_button(t("common.delete", self.lang), "Danger", self.delete_selected, icon="close", icon_color="#ffffff")
+        self.move_btn = make_button(t("files.move", self.lang), on_click=self.move_selected, icon="external", icon_color=colors["text"])
+        self.telegram_btn = make_button(t("files.send_telegram", self.lang), on_click=self.send_telegram, icon="send", icon_color=colors["text"])
         list_layout.addLayout(hbox(self.preview_btn, self.move_btn, self.telegram_btn, None, self.delete_btn))
         self.result_label = make_label("", wrap=True)
         list_layout.addWidget(self.result_label)
         self.add(list_card)
         self.finish()
         self._update_buttons()
-
-    def _text_color(self) -> str:
-        colors = ((getattr(self.main, "_theme", None) or {}).get("colors") or {})
-        return colors.get("text", "#f6f1e9")
 
     def on_show(self) -> None:
         self.refresh()
@@ -100,6 +123,7 @@ class FilesPage(ScrollPage):
     def _on_data(self, data: dict) -> None:
         self._busy = False
         self.refresh_btn.setEnabled(True)
+        lang = self.lang
         self._files = data.get("files", [])
         self.tree.clear()
         for item in self._files:
@@ -115,11 +139,13 @@ class FilesPage(ScrollPage):
         self.tree.resizeColumnToContents(0)
         self.tree.setVisible(bool(self._files))
         self.empty_label.setVisible(not self._files)
+        self.count_badge.setText(str(data.get("count", 0)))
         free = fmt_bytes(data.get("disk_free_bytes"))
         total = fmt_bytes(data.get("disk_total_bytes"))
         self.info_label.setText(
-            f"{data.get('count', 0)} files · {fmt_bytes(data.get('total_size_bytes'))} · "
-            f"Free: {free} / {total} · {data.get('output_dir', '')}"
+            t("files.info", lang).format(
+                count=data.get("count", 0), size=fmt_bytes(data.get("total_size_bytes")), free=free, total=total
+            ) + f" · {data.get('output_dir', '')}"
         )
         self._update_buttons()
 
@@ -148,8 +174,9 @@ class FilesPage(ScrollPage):
 
     def _show_preview(self, data: dict) -> None:
         self._set_busy(False)
+        lang = self.lang
         dialog = QDialog(self)
-        dialog.setWindowTitle(str(data.get("name") or "Preview"))
+        dialog.setWindowTitle(str(data.get("name") or t("files.preview", lang)))
         dialog.resize(780, 580)
         layout = QVBoxLayout(dialog)
         layout.setContentsMargins(18, 18, 18, 18)
@@ -163,7 +190,7 @@ class FilesPage(ScrollPage):
             image.setPixmap(pixmap.scaled(740, 460, Qt.KeepAspectRatio, Qt.SmoothTransformation))
             layout.addWidget(image)
         else:
-            layout.addWidget(make_label("No inline preview is available for this file."))
+            layout.addWidget(make_label(t("files.no_inline_preview", lang), "Muted"))
         lines = [
             f"{data.get('kind')} · {fmt_bytes(data.get('size_bytes'))} · {fmt_time(data.get('modified'))}",
             str(data.get("path") or ""),
@@ -171,16 +198,16 @@ class FilesPage(ScrollPage):
         if data.get("duration_s") is not None:
             lines.insert(1, f"Duration: {fmt_num(data.get('duration_s'), 1)} s")
         if data.get("active"):
-            lines.append("This file is being recorded right now.")
+            lines.append(t("files.recording_now", lang))
         layout.addWidget(make_label("\n".join(lines), "Muted", wrap=True))
-        layout.addLayout(hbox(None, make_button("Close", "Primary", dialog.accept)))
+        layout.addLayout(hbox(None, make_button(t("common.close", lang), "Primary", dialog.accept)))
         dialog.exec()
 
     def delete_selected(self) -> None:
         path = self._selected_path()
         if not path or self._busy:
             return
-        if not confirm_dialog(self, t("common.delete", self.lang), f"Delete {path}?"):
+        if not confirm_dialog(self, t("common.delete", self.lang), t("files.delete_confirm", self.lang).format(path=path)):
             return
         self._set_busy(True)
         run_async(self.router.files.delete, self._on_action, self._on_error, parent=self, payload={"path": path, "confirm": True})
@@ -189,7 +216,7 @@ class FilesPage(ScrollPage):
         path = self._selected_path()
         if not path or self._busy:
             return
-        destination, ok = QInputDialog.getText(self, "Move", "Destination folder inside the PCly output folder (for example archive):")
+        destination, ok = QInputDialog.getText(self, t("files.move", self.lang), t("files.move_prompt", self.lang))
         if not ok or not destination.strip():
             return
         self._set_busy(True)
@@ -205,13 +232,14 @@ class FilesPage(ScrollPage):
 
     def _on_action(self, result: dict) -> None:
         self._set_busy(False)
+        lang = self.lang
         if "deleted" in result:
-            text = f"✓ Deleted {result['deleted']}"
+            text = f"✓ {t('files.deleted', lang).format(name=result['deleted'])}"
         elif "moved_to" in result:
-            text = f"✓ Moved to {result['moved_to']}"
+            text = f"✓ {t('files.moved', lang).format(path=result['moved_to'])}"
         elif result.get("queued"):
-            text = f"✓ {result.get('file_name')} queued for Telegram delivery"
+            text = f"✓ {t('files.queued', lang).format(name=result.get('file_name'))}"
         else:
-            text = "✓ Done"
+            text = f"✓ {t('common.success', lang)}"
         set_tone(self.result_label, text, "success")
         self.refresh()

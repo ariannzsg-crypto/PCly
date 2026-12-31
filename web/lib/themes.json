@@ -3,29 +3,39 @@
   "themes": [
     {
       "id": "midnight-glass",
-      "name": { "en": "Midnight Glass", "fa": "شیشه نیمه‌شب" },
+      "name": {
+        "en": "Midnight Glass",
+        "fa": "شیشه نیمه‌شب"
+      },
       "mode": "dark",
       "colors": {
-        "bg": "#060608",
-        "bgAlt": "#0f0f14",
-        "surface": "rgba(26, 26, 34, 0.58)",
-        "surfaceStrong": "rgba(18, 18, 24, 0.82)",
-        "text": "#f6f1e9",
-        "muted": "#a8a29a",
-        "primary": "#ff7a1a",
-        "secondary": "#2c2c35",
-        "accent": "#ffb347",
-        "border": "rgba(255, 138, 48, 0.26)",
-        "glow": "rgba(255, 122, 26, 0.55)",
-        "success": "#3ddc97",
-        "warning": "#ffc857",
-        "danger": "#ff4d5a",
-        "gradient": ["#ff7a1a", "#ff3d00", "#ffb347"]
+        "bg": "#08080d",
+        "bgAlt": "#0e0e16",
+        "surface": "rgba(19, 19, 28, 0.88)",
+        "surfaceStrong": "rgba(14, 14, 22, 0.97)",
+        "text": "#f3f3f9",
+        "muted": "#8f93a6",
+        "primary": "#7c5cff",
+        "secondary": "#22c9a5",
+        "accent": "#a78bfa",
+        "border": "rgba(255, 255, 255, 0.075)",
+        "glow": "rgba(124, 92, 255, 0.55)",
+        "success": "#2dd4a8",
+        "warning": "#f5b84a",
+        "danger": "#ff5d6c",
+        "gradient": [
+          "#7c5cff",
+          "#a78bfa",
+          "#22c9a5"
+        ]
       }
     },
     {
       "id": "cyberpunk-neon",
-      "name": { "en": "Cyberpunk Neon", "fa": "سایبرپانک نئون" },
+      "name": {
+        "en": "Cyberpunk Neon",
+        "fa": "سایبرپانک نئون"
+      },
       "mode": "dark",
       "colors": {
         "bg": "#0a0418",
@@ -42,12 +52,19 @@
         "success": "#38ffb0",
         "warning": "#ffe066",
         "danger": "#ff3b6b",
-        "gradient": ["#b026ff", "#ff2bd6", "#22d3ff"]
+        "gradient": [
+          "#b026ff",
+          "#ff2bd6",
+          "#22d3ff"
+        ]
       }
     },
     {
       "id": "arctic-glass",
-      "name": { "en": "Arctic Glass", "fa": "شیشه قطبی" },
+      "name": {
+        "en": "Arctic Glass",
+        "fa": "شیشه قطبی"
+      },
       "mode": "light",
       "colors": {
         "bg": "#eef5fb",
@@ -64,12 +81,19 @@
         "success": "#1fa97a",
         "warning": "#c98a12",
         "danger": "#e0455a",
-        "gradient": ["#7fe0ff", "#2f9cf4", "#c6d8ee"]
+        "gradient": [
+          "#7fe0ff",
+          "#2f9cf4",
+          "#c6d8ee"
+        ]
       }
     },
     {
       "id": "emerald-matrix",
-      "name": { "en": "Emerald Matrix", "fa": "ماتریس زمردی" },
+      "name": {
+        "en": "Emerald Matrix",
+        "fa": "ماتریس زمردی"
+      },
       "mode": "dark",
       "colors": {
         "bg": "#03110b",
@@ -86,12 +110,19 @@
         "success": "#3dff9a",
         "warning": "#e6d34a",
         "danger": "#ff5d6c",
-        "gradient": ["#10d97a", "#0b8f55", "#7dffb2"]
+        "gradient": [
+          "#10d97a",
+          "#0b8f55",
+          "#7dffb2"
+        ]
       }
     },
     {
       "id": "crimson-gaming",
-      "name": { "en": "Crimson Gaming", "fa": "گیمینگ سرخ" },
+      "name": {
+        "en": "Crimson Gaming",
+        "fa": "گیمینگ سرخ"
+      },
       "mode": "dark",
       "colors": {
         "bg": "#080506",
@@ -108,12 +139,19 @@
         "success": "#3ddc97",
         "warning": "#ffb347",
         "danger": "#ff2038",
-        "gradient": ["#ff2038", "#8f0d1e", "#ff7a85"]
+        "gradient": [
+          "#ff2038",
+          "#8f0d1e",
+          "#ff7a85"
+        ]
       }
     },
     {
       "id": "ocean-depth",
-      "name": { "en": "Ocean Depth", "fa": "اعماق اقیانوس" },
+      "name": {
+        "en": "Ocean Depth",
+        "fa": "اعماق اقیانوس"
+      },
       "mode": "dark",
       "colors": {
         "bg": "#03101f",
@@ -130,12 +168,19 @@
         "success": "#35e0b0",
         "warning": "#ffd166",
         "danger": "#ff5d7a",
-        "gradient": ["#19c7d9", "#155e9c", "#6ff0f7"]
+        "gradient": [
+          "#19c7d9",
+          "#155e9c",
+          "#6ff0f7"
+        ]
       }
     },
     {
       "id": "amoled-black",
-      "name": { "en": "AMOLED Black", "fa": "مشکی خالص" },
+      "name": {
+        "en": "AMOLED Black",
+        "fa": "مشکی خالص"
+      },
       "mode": "dark",
       "colors": {
         "bg": "#000000",
@@ -152,12 +197,19 @@
         "success": "#3ddc97",
         "warning": "#ffc857",
         "danger": "#ff4d5a",
-        "gradient": ["#ffffff", "#9a9a9a", "#3a3a3a"]
+        "gradient": [
+          "#ffffff",
+          "#9a9a9a",
+          "#3a3a3a"
+        ]
       }
     },
     {
       "id": "aurora",
-      "name": { "en": "Aurora", "fa": "شفق قطبی" },
+      "name": {
+        "en": "Aurora",
+        "fa": "شفق قطبی"
+      },
       "mode": "dark",
       "colors": {
         "bg": "#050a16",
@@ -174,7 +226,12 @@
         "success": "#39ffb0",
         "warning": "#ffe066",
         "danger": "#ff5d7a",
-        "gradient": ["#39ffb0", "#3fa9ff", "#7c5cff", "#ff6ad5"]
+        "gradient": [
+          "#39ffb0",
+          "#3fa9ff",
+          "#7c5cff",
+          "#ff6ad5"
+        ]
       }
     }
   ]

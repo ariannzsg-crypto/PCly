@@ -19,7 +19,7 @@ from ...core.themes import (
     theme_by_id,
 )
 from ..updates_ui import UpdatesPanel
-from ..widgets import ScrollPage, card, hbox, make_button, make_label, set_tone
+from ..widgets import ScrollPage, card, hbox, make_button, make_label, set_tone, theme_colors
 from .common import error_text
 
 
@@ -30,6 +30,8 @@ class SettingsPage(ScrollPage):
         self.config = main.config
         self.lang = main.lang
         self._settings = self.config.get_path("theme", {}) or {}
+        theme = getattr(main, "_theme", None)
+        colors = theme_colors(theme)
 
         self.page_title(t("settings.title", self.lang), t("settings.subtitle", self.lang))
 
@@ -70,7 +72,7 @@ class SettingsPage(ScrollPage):
 
         self.opacity_slider = QSlider(Qt.Horizontal)
         self.opacity_slider.setRange(25, 100)
-        self.opacity_slider.setValue(int(float(self._settings.get("opacity", 0.58) or 0.58) * 100))
+        self.opacity_slider.setValue(int(float(self._settings.get("opacity", 0.85) or 0.85) * 100))
         self.opacity_value = make_label("", "Muted")
         self.opacity_value.setMinimumWidth(42)
         self.opacity_value.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
@@ -109,8 +111,8 @@ class SettingsPage(ScrollPage):
         self.custom_result = make_label("", "Muted", wrap=True)
         custom_layout.addWidget(self.custom_result)
 
-        self.export_btn = make_button(t("settings.export", self.lang), on_click=self.export_file, icon="external", icon_color=self._text_color())
-        self.import_btn = make_button(t("settings.import", self.lang), on_click=self.import_file, icon="download", icon_color=self._text_color())
+        self.export_btn = make_button(t("settings.export", self.lang), on_click=self.export_file, icon="external", icon_color=colors["text"])
+        self.import_btn = make_button(t("settings.import", self.lang), on_click=self.import_file, icon="download", icon_color=colors["text"])
         custom_layout.addLayout(hbox(self.export_btn, self.import_btn, None))
         self.io_result = make_label("", "Muted", wrap=True)
         custom_layout.addWidget(self.io_result)
@@ -135,8 +137,7 @@ class SettingsPage(ScrollPage):
         self._paint_color_buttons()
 
     def _text_color(self) -> str:
-        colors = ((getattr(self.main, "_theme", None) or {}).get("colors") or {})
-        return colors.get("text", "#f6f1e9")
+        return theme_colors(getattr(self.main, "_theme", None))["text"]
 
     def focus_updates(self) -> None:
         self.scroll.ensureWidgetVisible(self.updates_panel, 0, 48)

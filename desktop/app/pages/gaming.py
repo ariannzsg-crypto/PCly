@@ -1,19 +1,30 @@
 """Gaming Center page: installed games, profiles and performance history."""
 from __future__ import annotations
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QComboBox, QGridLayout, QLineEdit, QSpinBox
 
 from ...core.i18n import t
+from ..visuals import BarChart
 from ..widgets import (
     MetricCard,
     ScrollPage,
     card,
+    card_with_actions,
+    clear_layout,
+    empty_state,
     fill_table,
     hbox,
+    make_badge,
     make_button,
+    make_icon_tile,
     make_label,
+    list_row,
     make_table,
+    set_badge_variant,
     set_tone,
+    theme_colors,
+    vbox,
 )
 from ..workers import run_async
 from .common import fmt_num, fmt_time
@@ -27,30 +38,48 @@ class GamingPage(ScrollPage):
         self.lang = main.lang
         self._busy = False
         self._games: list[dict] = []
+        theme = getattr(main, "_theme", None)
 
         header = self.page_title(t("gaming.title", self.lang), t("gaming.subtitle", self.lang))
-        self.refresh_btn = make_button(t("common.refresh", self.lang), on_click=self.refresh, icon="refresh", icon_color=self._text_color())
+        self.refresh_btn = make_button(
+            t("common.refresh", self.lang), on_click=self.refresh, icon="refresh", icon_color=self._text_color()
+        )
         header.add_action(self.refresh_btn)
         self.note = make_label(t("gaming.fps_note", self.lang), "Muted", wrap=True)
         self.add(self.note)
 
-        theme = getattr(main, "_theme", None)
         metrics_row = hbox(spacing=12)
         self.running_card = MetricCard(t("gaming.active", self.lang), "", "gaming", theme=theme)
         self.fps_card = MetricCard(t("dash.fps", self.lang), "FPS", "fps", theme=theme)
-        self.frame_card = MetricCard("Frame Time", "ms", "clock", theme=theme)
+        self.frame_card = MetricCard(t("gaming.frame_time", self.lang), "ms", "clock", theme=theme)
         metrics_row.addWidget(self.running_card)
         metrics_row.addWidget(self.fps_card)
         metrics_row.addWidget(self.frame_card)
         self.add_layout(metrics_row)
         self.running_card.set_value(t("gaming.none_active", self.lang))
 
-        games_card, games_layout = card(t("gaming.games", self.lang))
-        self.games_label = make_label(t("gaming.no_games", self.lang), "Muted", wrap=True)
-        games_layout.addWidget(self.games_label)
-        self.add(games_card)
+        columns = hbox(spacing=12)
 
-        editor_card, editor_layout = card(t("gaming.profile", self.lang))
+        self.games_count_badge = make_badge("0", "muted")
+        self.games_card, games_layout = card_with_actions(
+            t("gaming.games", self.lang), "", [self.games_count_badge]
+        )
+        self.games_box = vbox(spacing=8)
+        games_layout.addLayout(self.games_box)
+        self.games_empty = empty_state("gaming", t("gaming.no_games", self.lang), theme=theme)
+        games_layout.addWidget(self.games_empty)
+        columns.addWidget(self.games_card, 3)
+
+        self.perf_card, perf_layout = card(t("gaming.performance", self.lang))
+        self.chart = BarChart(112)
+        perf_layout.addWidget(self.chart)
+        perf_layout.addStretch(1)
+        self.perf_summary = make_label(t("gaming.no_sessions", self.lang), "Muted", wrap=True)
+        perf_layout.addWidget(self.perf_summary)
+        columns.addWidget(self.perf_card, 2)
+        self.add_layout(columns)
+
+        editor_card, editor_layout = card(t("gaming.profile", self.lang), t("gaming.select_hint", self.lang))
         grid = QGridLayout()
         grid.setHorizontalSpacing(12)
         grid.setVerticalSpacing(10)
@@ -71,11 +100,11 @@ class GamingPage(ScrollPage):
         grid.addWidget(self.game_combo, 0, 1)
         grid.addWidget(make_label(t("gaming.profile", self.lang), "KeyLabel"), 0, 2)
         grid.addWidget(self.profile_name, 0, 3)
-        grid.addWidget(make_label("Resolution", "KeyLabel"), 1, 0)
+        grid.addWidget(make_label(t("common.resolution", self.lang), "KeyLabel"), 1, 0)
         grid.addWidget(self.resolution_combo, 1, 1)
-        grid.addWidget(make_label("FPS Limit", "KeyLabel"), 1, 2)
+        grid.addWidget(make_label(t("gaming.fps_limit", self.lang), "KeyLabel"), 1, 2)
         grid.addWidget(self.fps_limit, 1, 3)
-        grid.addWidget(make_label("Notes", "KeyLabel"), 2, 0)
+        grid.addWidget(make_label(t("gaming.notes", self.lang), "KeyLabel"), 2, 0)
         grid.addWidget(self.notes, 2, 1, 1, 2)
         grid.addWidget(self.save_btn, 2, 3)
         editor_layout.addLayout(grid)
@@ -85,20 +114,24 @@ class GamingPage(ScrollPage):
 
         history_card, history_layout = card(t("gaming.performance", self.lang))
         self.history_label = make_label(t("gaming.performance", self.lang), "Muted")
-        self.history_table = make_table(["Game", "Started", "Duration (s)", "Avg FPS", "Avg CPU %", "Avg GPU %", "Max CPU °C", "Max GPU °C"])
+        self.history_table = make_table([
+            "Game", "Started", "Duration (s)", "Avg FPS", "Avg CPU %", "Avg GPU %", "Max CPU °C", "Max GPU °C",
+        ])
         self.history_table.setMinimumHeight(220)
         history_layout.addWidget(self.history_label)
         history_layout.addWidget(self.history_table)
         self.add(history_card)
         self.finish()
+        self.on_theme(theme or {})
 
     def _text_color(self) -> str:
-        colors = ((getattr(self.main, "_theme", None) or {}).get("colors") or {})
-        return colors.get("text", "#f6f1e9")
+        return theme_colors(getattr(self.main, "_theme", None))["text"]
 
     def on_theme(self, theme: dict) -> None:
+        colors = theme_colors(theme)
         for metric in (self.running_card, self.fps_card, self.frame_card):
             metric.set_theme(theme)
+        self.chart.set_colors(colors["primary"], colors["accent"], colors["muted"])
 
     def on_show(self) -> None:
         self.refresh()
@@ -122,6 +155,7 @@ class GamingPage(ScrollPage):
         self._busy = False
         self.refresh_btn.setEnabled(True)
         lang = self.lang
+        theme = getattr(self.main, "_theme", None)
         na = t("common.unavailable", lang)
         listing = data["list"]
         history = data["history"]
@@ -139,17 +173,7 @@ class GamingPage(ScrollPage):
                 self.game_combo.setCurrentIndex(index)
         self._fill_profile_fields()
 
-        if self._games:
-            lines = []
-            for game in self._games:
-                badge = "● running" if game.get("running") else ""
-                supported = t("gaming.profile", lang) if game.get("profile_supported") else game.get("source", "")
-                profile = game.get("profile") or {}
-                profile_text = f" · {profile.get('profile_name')}" if profile else ""
-                lines.append(f"{game['name']}  [{game.get('source', '')}{' · ' + supported if supported else ''}]{profile_text} {badge}")
-            self.games_label.setText("\n".join(lines))
-        else:
-            self.games_label.setText(t("gaming.no_games", lang))
+        self._rebuild_games(theme)
 
         active = listing.get("active")
         if active:
@@ -178,6 +202,48 @@ class GamingPage(ScrollPage):
         ]
         fill_table(self.history_table, rows)
         set_tone(self.history_label, f"{t('gaming.history', lang)} · {history.get('sample_count', 0)} samples", "muted")
+
+        recent = list(reversed(sessions[-8:]))
+        self.chart.set_data([
+            (str(session.get("game_name") or "—")[:10], max(0.0, float(session.get("duration_s") or 0)) / 60.0)
+            for session in recent
+        ])
+        if sessions:
+            last = sessions[-1]
+            self.perf_summary.setText(
+                f"{last.get('game_name')} · {fmt_num((last.get('duration_s') or 0) / 60.0, 0)} min · "
+                f"CPU {fmt_num(last.get('avg_cpu_usage'), 0) or '—'}% · GPU {fmt_num(last.get('avg_gpu_usage'), 0) or '—'}%"
+            )
+        else:
+            self.perf_summary.setText(t("gaming.no_sessions", lang))
+
+    def _rebuild_games(self, theme) -> None:
+        lang = self.lang
+        clear_layout(self.games_box)
+        self.games_count_badge.setText(str(len(self._games)))
+        set_badge_variant(self.games_count_badge, "default" if self._games else "muted")
+        self.games_empty.setVisible(not self._games)
+        if not self._games:
+            return
+        for game in self._games:
+            frame, row_layout = list_row()
+            icon_tile = make_icon_tile("gaming", theme, "primary", 34)
+            row_layout.addWidget(icon_tile, 0, alignment=Qt.AlignVCenter)
+            text_col = vbox(spacing=1)
+            text_col.addWidget(make_label(game["name"], "ValueLabel"))
+            source = str(game.get("source") or "")
+            if game.get("profile_supported"):
+                source = f"{source} · {t('gaming.profile', lang)}".strip(" ·")
+            text_col.addWidget(make_label(source, "MetricSub"))
+            row_layout.addLayout(text_col, 1)
+            profile = game.get("profile") or {}
+            if game.get("running"):
+                badge = make_badge(t("gaming.running", lang), "success")
+                row_layout.addWidget(badge, 0, alignment=Qt.AlignVCenter)
+            if profile:
+                row_layout.addWidget(make_label(str(profile.get("profile_name") or ""), "Muted"), 0, alignment=Qt.AlignVCenter)
+            self.games_box.addWidget(frame)
+        self.games_box.addStretch(1)
 
     def _fill_profile_fields(self) -> None:
         game_id = self.game_combo.currentData()

@@ -1,4 +1,4 @@
-"""In-app update controller and widgets (Settings card + dismissible banner)."""
+"""In-app update controller and widgets (Settings card + dismissible banner + footer state)."""
 from __future__ import annotations
 
 import os
@@ -8,7 +8,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, Qt, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QTextCharFormat, QTextCursor
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QProgressBar, QTextBrowser, QVBoxLayout
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QProgressBar, QTextBrowser, QVBoxLayout
 
 from ..core import updater
 from ..core.config import APP_VERSION
@@ -16,18 +16,19 @@ from ..core.i18n import t
 from ..core.updater import (
     RELEASES_PAGE_URL,
     ReleaseInfo,
-    UpdateError,
     UpdateCheck,
+    UpdateError,
 )
-from . import icons
 from .pages.common import fmt_bytes, fmt_time
 from .widgets import (
     confirm_dialog,
     make_badge,
     make_button,
+    make_icon_tile,
     make_label,
     set_badge_variant,
     set_tone,
+    theme_colors,
 )
 from .workers import run_async
 
@@ -41,6 +42,51 @@ def error_message(code: str | None, lang: str, detail: str = "") -> str:
         base = t("update.err.http_error", lang)
         return f"{base} ({detail})" if detail else base
     return text
+
+
+def footer_status(controller: "UpdateController", lang: str) -> dict:
+    """Title/detail/card state for the sidebar footer status card."""
+    version = APP_VERSION
+    release = controller.release
+    latest = release.version if release is not None else ""
+    state = controller.state
+    card_state = "default"
+    tone = "success"
+    if state == "checking":
+        title = t("update.footer_idle", lang).format(version=version)
+        detail = t("update.footer_checking", lang)
+        tone = "primary"
+    elif state == "up_to_date":
+        title = t("update.footer_up_to_date", lang).format(version=version)
+        detail = t("update.footer_up_to_date_detail", lang)
+    elif state == "available":
+        title = t("update.footer_available", lang).format(version=version, latest=latest)
+        detail = t("update.footer_available_detail", lang)
+        card_state = "available"
+        tone = "primary"
+    elif state == "downloading":
+        title = t("update.footer_downloading", lang).format(latest=latest)
+        detail = t("update.footer_downloading_detail", lang)
+        card_state = "available"
+        tone = "primary"
+    elif state == "ready":
+        title = t("update.footer_ready", lang).format(version=version, latest=latest)
+        detail = t("update.footer_ready_detail", lang)
+        card_state = "available"
+    elif state == "installing":
+        title = t("update.footer_installing", lang).format(latest=latest)
+        detail = t("update.footer_installing_detail", lang)
+        card_state = "available"
+        tone = "primary"
+    elif state == "error":
+        title = t("update.footer_idle", lang).format(version=version)
+        detail = t("update.footer_error_detail", lang)
+        card_state = "error"
+        tone = "danger"
+    else:
+        title = t("update.footer_idle", lang).format(version=version)
+        detail = t("update.footer_idle_detail", lang)
+    return {"title": title, "detail": detail, "card_state": card_state, "tone": tone}
 
 
 class UpdateController(QObject):
@@ -235,11 +281,9 @@ class UpdateBanner(QFrame):
         layout.setContentsMargins(14, 10, 12, 10)
         layout.setSpacing(12)
 
-        colors = (getattr(main, "_theme", {}) or {}).get("colors") or {}
-        accent = colors.get("accent", "#ffb347")
-        text_color = colors.get("text", "#f6f1e9")
-        self.icon_label = QLabel()
-        self.icon_label.setPixmap(icons.icon_pixmap("download", accent, 20))
+        theme = getattr(main, "_theme", None)
+        colors = theme_colors(theme)
+        self.icon_label = make_icon_tile("download", theme, "primary", 34)
         layout.addWidget(self.icon_label, 0, alignment=Qt.AlignVCenter)
 
         text_col = QVBoxLayout()
@@ -251,10 +295,10 @@ class UpdateBanner(QFrame):
         layout.addLayout(text_col, 1)
 
         self.action_btn = make_button(
-            t("update.banner_action", self.lang), "Primary", self._open, icon="download", icon_color=colors.get("bg", "#060608")
+            t("update.banner_action", self.lang), "Primary", self._open, icon="download", icon_color="#ffffff"
         )
         self.dismiss_btn = make_button(
-            "", "Ghost", self._dismiss, tooltip=t("update.dismiss", self.lang), icon="close", icon_color=text_color
+            "", "Ghost", self._dismiss, tooltip=t("update.dismiss", self.lang), icon="close", icon_color=colors["muted"]
         )
         layout.addWidget(self.action_btn)
         layout.addWidget(self.dismiss_btn)
@@ -293,19 +337,17 @@ class UpdatesPanel(QFrame):
         self.controller: UpdateController = main.updater
         self.lang = main.lang
         self.setObjectName("GlassCard")
-        colors = (getattr(main, "_theme", {}) or {}).get("colors") or {}
-        self._text_color = colors.get("text", "#f6f1e9")
-        self._bg_color = colors.get("bg", "#060608")
+        theme = getattr(main, "_theme", None)
+        colors = theme_colors(theme)
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(20, 18, 20, 18)
-        layout.setSpacing(12)
+        layout.setContentsMargins(18, 16, 18, 16)
+        layout.setSpacing(11)
 
         header = QHBoxLayout()
-        header.setSpacing(10)
-        bar = QFrame()
-        bar.setObjectName("TitleBar")
-        header.addWidget(bar, 0, alignment=Qt.AlignTop)
+        header.setSpacing(11)
+        self.icon_tile = make_icon_tile("download", theme, "primary", 38)
+        header.addWidget(self.icon_tile, 0, alignment=Qt.AlignVCenter)
         title_col = QVBoxLayout()
         title_col.setSpacing(2)
         title_col.addWidget(make_label(t("update.section", self.lang), "SectionTitle"))
@@ -324,7 +366,7 @@ class UpdatesPanel(QFrame):
         self.progress.setObjectName("UpdateProgress")
         self.progress.setRange(0, 100)
         self.progress.setTextVisible(False)
-        self.progress.setFixedHeight(10)
+        self.progress.setFixedHeight(8)
         self.progress_label = make_label("", "Muted")
         self.progress_row = QHBoxLayout()
         self.progress_row.setSpacing(10)
@@ -351,17 +393,17 @@ class UpdatesPanel(QFrame):
         layout.addWidget(self.source_note)
 
         self.check_btn = make_button(
-            t("update.check", self.lang), on_click=self._check, icon="refresh", icon_color=self._text_color
+            t("update.check", self.lang), on_click=self._check, icon="refresh", icon_color=colors["text"]
         )
         self.download_btn = make_button(
-            t("update.download", self.lang), "Primary", self._download, icon="download", icon_color=self._bg_color
+            t("update.download", self.lang), "Primary", self._download, icon="download", icon_color="#ffffff"
         )
         self.cancel_btn = make_button(t("update.cancel", self.lang), on_click=self._cancel)
         self.install_btn = make_button(
-            t("update.install", self.lang), "Primary", self._install, icon="refresh", icon_color=self._bg_color
+            t("update.install", self.lang), "Primary", self._install, icon="refresh", icon_color="#ffffff"
         )
         self.release_btn = make_button(
-            t("update.open_release", self.lang), on_click=self.controller.open_release_page, icon="external", icon_color=self._text_color
+            t("update.open_release", self.lang), on_click=self.controller.open_release_page, icon="external", icon_color=colors["text"]
         )
         self.buttons_row = QHBoxLayout()
         self.buttons_row.setSpacing(8)
@@ -471,7 +513,6 @@ class UpdatesPanel(QFrame):
         self.status_label.setVisible(bool(message))
         set_tone(self.status_label, message, tone)
 
-        # progress
         downloading = state == "downloading"
         self._set_progress_visible(downloading)
         if downloading:
@@ -490,7 +531,6 @@ class UpdatesPanel(QFrame):
                 self.progress.setRange(0, 0)
                 self.progress_label.setText(t("update.download_progress_unknown", lang).format(done=fmt_bytes(done)))
 
-        # release notes
         show_notes = bool(release) and (
             state in {"available", "downloading", "ready", "installing"}
             or (state == "error" and controller.error_code not in CHECK_ERROR_CODES)
@@ -500,7 +540,6 @@ class UpdatesPanel(QFrame):
             self.notes.setMarkdown(self._notes_markdown(release, lang))
             self._normalize_code_fragments()
 
-        # source-mode / missing-asset notes
         source_text = ""
         if state == "available" and not packaged:
             source_text = t("update.source_mode", lang)
@@ -509,7 +548,6 @@ class UpdatesPanel(QFrame):
         self.source_note.setVisible(bool(source_text))
         self.source_note.setText(source_text)
 
-        # buttons
         self.check_btn.setVisible(state not in {"downloading", "installing"})
         self.check_btn.setEnabled(state not in {"checking", "downloading", "installing"})
         self.download_btn.setVisible(state == "available" and packaged and has_asset)

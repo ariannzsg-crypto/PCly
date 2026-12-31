@@ -1,11 +1,29 @@
 """Recording Studio page: FFmpeg capture with real hardware encoder detection."""
 from __future__ import annotations
 
-from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import QCheckBox, QComboBox, QGridLayout, QSpinBox
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtWidgets import QCheckBox, QComboBox, QGridLayout
 
 from ...core.i18n import t
-from ..widgets import ScrollPage, card, hbox, make_badge, make_button, make_label, set_badge_variant, set_tone
+from ..visuals import QualitySlider
+from ..widgets import (
+    ScrollPage,
+    SelectableTile,
+    card,
+    card_with_actions,
+    clear_layout,
+    empty_state,
+    hbox,
+    list_row,
+    make_badge,
+    make_button,
+    make_icon_tile,
+    make_label,
+    set_badge_variant,
+    set_tone,
+    theme_colors,
+    vbox,
+)
 from ..workers import run_async
 from .common import error_text, fmt_bytes, fmt_num, fmt_time
 
@@ -18,7 +36,10 @@ class RecordingPage(ScrollPage):
         self.recorder = main.router.recorder
         self.lang = main.lang
         self._busy = False
+        self._recordings: list[dict] = []
+        self._screenshots: list[dict] = []
         saved = self.router.config.get_path("recording", {}) or {}
+        theme = getattr(main, "_theme", None)
 
         header = self.page_title(t("recording.title", self.lang), t("recording.subtitle", self.lang))
         self.status_badge = make_badge(t("recording.idle", self.lang), "muted")
@@ -26,7 +47,42 @@ class RecordingPage(ScrollPage):
         header.add_action(self.status_badge)
         header.add_action(self.replay_badge)
 
-        options_card, options = card(t("recording.capture_settings", self.lang), t("recording.status", self.lang))
+        top_row = hbox(spacing=12)
+        sources_card, sources_layout = card(t("recording.sources", self.lang))
+        tiles_row = hbox(spacing=10)
+        self.source_fullscreen = SelectableTile(
+            "monitor", t("recording.source_fullscreen", self.lang), theme=theme, selected=True
+        )
+        self.source_window = SelectableTile(
+            "crop", t("recording.source_window", self.lang), t("common.coming_soon", self.lang), theme=theme, disabled=True
+        )
+        self.source_area = SelectableTile(
+            "crop", t("recording.source_area", self.lang), t("common.coming_soon", self.lang), theme=theme, disabled=True
+        )
+        for tile in (self.source_fullscreen, self.source_window, self.source_area):
+            tiles_row.addWidget(tile, 1)
+        sources_layout.addLayout(tiles_row)
+        self.source_caption = make_label(t("recording.source_display", self.lang), "Muted")
+        sources_layout.addWidget(self.source_caption)
+        top_row.addWidget(sources_card, 3)
+
+        audio_card, audio_layout = card(t("recording.audio_title", self.lang))
+        self.sys_audio = QCheckBox(t("recording.system_audio", self.lang))
+        self.sys_audio.setChecked(bool(saved.get("record_system_audio", True)))
+        self.mic = QCheckBox(t("recording.microphone", self.lang))
+        self.mic.setChecked(bool(saved.get("record_microphone", False)))
+        self.sys_device = QComboBox()
+        self.mic_device = QComboBox()
+        self.sys_device.addItem(t("recording.device_auto", self.lang), "")
+        self.mic_device.addItem(t("recording.device_auto", self.lang), "")
+        for combo in (self.sys_device, self.mic_device):
+            combo.setFixedWidth(190)
+        audio_layout.addLayout(hbox(self.sys_audio, None, self.sys_device, spacing=9))
+        audio_layout.addLayout(hbox(self.mic, None, self.mic_device, spacing=9))
+        top_row.addWidget(audio_card, 2)
+        self.add_layout(top_row)
+
+        options_card, options_layout = card(t("recording.quality", self.lang), t("recording.capture_settings", self.lang))
         grid = QGridLayout()
         grid.setHorizontalSpacing(12)
         grid.setVerticalSpacing(10)
@@ -38,80 +94,105 @@ class RecordingPage(ScrollPage):
         self.fps_combo = QComboBox()
         self.fps_combo.addItems(["30", "60"])
         self.fps_combo.setCurrentText(str(saved.get("fps", 60)))
-        self.bitrate = QSpinBox()
-        self.bitrate.setRange(1000, 100000)
-        self.bitrate.setSingleStep(500)
-        self.bitrate.setValue(int(saved.get("bitrate_kbps", 12000)))
         self.encoder_combo = QComboBox()
         for name in ("auto", "h264_amf", "h264_nvenc", "h264_qsv", "libx264"):
             self.encoder_combo.addItem(name, name)
         index = self.encoder_combo.findData(saved.get("encoder", "auto"))
         if index >= 0:
             self.encoder_combo.setCurrentIndex(index)
-        self.sys_audio = QCheckBox(t("recording.system_audio", self.lang))
-        self.sys_audio.setChecked(bool(saved.get("record_system_audio", True)))
-        self.mic = QCheckBox(t("recording.microphone", self.lang))
-        self.mic.setChecked(bool(saved.get("record_microphone", False)))
-        self.sys_device = QComboBox()
-        self.mic_device = QComboBox()
-        self.sys_device.addItem("Auto", "")
-        self.mic_device.addItem("Auto", "")
-
         grid.addWidget(make_label(t("recording.resolution", self.lang), "KeyLabel"), 0, 0)
         grid.addWidget(self.res_combo, 0, 1)
         grid.addWidget(make_label(t("recording.fps", self.lang), "KeyLabel"), 0, 2)
         grid.addWidget(self.fps_combo, 0, 3)
-        grid.addWidget(make_label(t("recording.bitrate", self.lang), "KeyLabel"), 1, 0)
-        grid.addWidget(self.bitrate, 1, 1)
-        grid.addWidget(make_label(t("recording.encoder", self.lang), "KeyLabel"), 1, 2)
-        grid.addWidget(self.encoder_combo, 1, 3)
-        grid.addWidget(self.sys_audio, 2, 0)
-        grid.addWidget(self.sys_device, 2, 1)
-        grid.addWidget(self.mic, 2, 2)
-        grid.addWidget(self.mic_device, 2, 3)
-        options.addLayout(grid)
+        grid.addWidget(make_label(t("recording.encoder", self.lang), "KeyLabel"), 1, 0)
+        grid.addWidget(self.encoder_combo, 1, 1)
+        self.cap_label = make_label("", "Muted")
+        grid.addWidget(self.cap_label, 1, 2, 1, 2, alignment=Qt.AlignRight | Qt.AlignVCenter)
+        options_layout.addLayout(grid)
 
+        quality_header = hbox(make_label(t("recording.bitrate", self.lang), "KeyLabel"), None, spacing=8)
+        self.bitrate = QualitySlider()
+        self.bitrate.setRange(1000, 100000)
+        self.bitrate.setValue(int(saved.get("bitrate_kbps", 12000)))
+        self.bitrate.valueChanged.connect(self._on_bitrate)
+        options_layout.addLayout(quality_header)
+        options_layout.addWidget(self.bitrate)
+        scale_row = hbox(
+            make_label(t("recording.quality_low", self.lang), "MetricSub"),
+            None,
+            make_label(t("recording.quality_high", self.lang), "MetricSub"),
+            spacing=8,
+        )
+        options_layout.addLayout(scale_row)
+        self._on_bitrate(self.bitrate.value())
+        self.add(options_card)
+
+        controls_card, controls_layout = card(t("recording.toolbar", self.lang), t("recording.status", self.lang))
         buttons = hbox(spacing=8)
-        bg = self._bg_color()
-        self.start_btn = make_button(t("recording.start", self.lang), "Primary", lambda: self._run("recording.start"), icon="recording", icon_color=bg)
-        self.pause_btn = make_button(t("common.pause", self.lang), on_click=lambda: self._run("recording.pause"), icon="pause", icon_color=self._text_color())
-        self.resume_btn = make_button(t("common.resume", self.lang), on_click=lambda: self._run("recording.resume"), icon="play", icon_color=self._text_color())
-        self.stop_btn = make_button(t("recording.stop", self.lang), "Danger", lambda: self._run("recording.stop"), icon="stop", icon_color="#ff4d5a")
-        self.shot_btn = make_button(t("recording.screenshot", self.lang), on_click=self.screenshot, icon="camera", icon_color=self._text_color())
-        self.replay_btn = make_button(t("recording.replay", self.lang), tooltip=t("common.coming_soon", self.lang), icon="refresh", icon_color=self._text_color())
+        colors = theme_colors(theme)
+        self.start_btn = make_button(
+            t("recording.start", self.lang), "Primary", lambda: self._run("recording.start"),
+            icon="recording", icon_color="#ffffff",
+        )
+        self.pause_btn = make_button(
+            t("common.pause", self.lang), on_click=lambda: self._run("recording.pause"),
+            icon="pause", icon_color=colors["text"],
+        )
+        self.resume_btn = make_button(
+            t("common.resume", self.lang), on_click=lambda: self._run("recording.resume"),
+            icon="play", icon_color=colors["text"],
+        )
+        self.stop_btn = make_button(
+            t("recording.stop", self.lang), "Danger", lambda: self._run("recording.stop"),
+            icon="stop", icon_color="#ffffff",
+        )
+        self.shot_btn = make_button(
+            t("recording.screenshot", self.lang), on_click=self.screenshot,
+            icon="camera", icon_color=colors["text"],
+        )
+        self.replay_btn = make_button(
+            t("recording.replay", self.lang), tooltip=t("common.coming_soon", self.lang),
+            icon="refresh", icon_color=colors["text"],
+        )
         self.replay_btn.setEnabled(False)
         for button in (self.start_btn, self.pause_btn, self.resume_btn, self.stop_btn, self.shot_btn, self.replay_btn):
             buttons.addWidget(button)
         buttons.addStretch(1)
-        options.addLayout(buttons)
+        controls_layout.addLayout(buttons)
         self.result_label = make_label("", wrap=True)
-        options.addWidget(self.result_label)
-        self.add(options_card)
+        controls_layout.addWidget(self.result_label)
         self.result_label.setVisible(False)
+        self.add(controls_card)
 
+        bottom_row = hbox(spacing=12)
         caps_card, caps_layout = card(t("recording.capabilities", self.lang), "FFmpeg / encoders / audio")
         self.caps_label = make_label("", "Muted", wrap=True)
+        self.caps_label.setAlignment(Qt.AlignTop | Qt.AlignLeft)
         caps_layout.addWidget(self.caps_label)
-        self.add(caps_card)
+        caps_layout.addStretch(1)
+        bottom_row.addWidget(caps_card, 2)
 
-        list_card, list_layout = card(t("recording.history", self.lang), str(self.recorder.output_dir()))
-        self.list_label = make_label("", wrap=True)
-        list_layout.addWidget(self.list_label)
-        list_layout.addLayout(hbox(None, make_button(t("common.refresh", self.lang), on_click=self.load_recordings, icon="refresh", icon_color=self._text_color())))
-        self.add(list_card)
+        list_card, list_layout = card_with_actions(
+            t("recording.history", self.lang), str(self.recorder.output_dir()),
+            [make_button(
+                t("common.refresh", self.lang), on_click=self.load_recordings,
+                icon="refresh", icon_color=colors["text"], small=True,
+            )],
+        )
+        self.list_box = vbox(spacing=7)
+        list_layout.addLayout(self.list_box)
+        self.list_empty = empty_state("files", t("recording.empty", self.lang), theme=theme)
+        list_layout.addWidget(self.list_empty)
+        bottom_row.addWidget(list_card, 3)
+        self.add_layout(bottom_row)
         self.finish()
 
         self.timer = QTimer(self)
         self.timer.timeout.connect(self._sync_state)
         self.timer.start(700)
 
-    def _text_color(self) -> str:
-        colors = ((getattr(self.main, "_theme", None) or {}).get("colors") or {})
-        return colors.get("text", "#f6f1e9")
-
-    def _bg_color(self) -> str:
-        colors = ((getattr(self.main, "_theme", None) or {}).get("colors") or {})
-        return colors.get("bg", "#060608")
+    def _on_bitrate(self, value: int) -> None:
+        self.cap_label.setText(t("recording.bitrate_cap", self.lang).format(value=f"{int(value):,}"))
 
     def on_show(self) -> None:
         self.load_capabilities()
@@ -148,15 +229,15 @@ class RecordingPage(ScrollPage):
             lines.append(f"FFmpeg: {ffmpeg}")
         else:
             lines.append(t("recording.ffmpeg_missing", lang))
-        lines.append("Encoders: " + ", ".join(f"{name}{' ✓' if ok else ' ✕'}" for name, ok in encoders.items()))
-        lines.append("Audio devices: " + (", ".join(devices) if devices else "—"))
+        lines.append(t("recording.encoders", lang) + ": " + ", ".join(f"{name}{' ✓' if ok else ' ✕'}" for name, ok in encoders.items()))
+        lines.append(t("recording.audio_devices", lang) + ": " + (", ".join(devices) if devices else "—"))
         self.caps_label.setText("\n".join(lines))
         current_sys = self.sys_device.currentData()
         current_mic = self.mic_device.currentData()
         for combo in (self.sys_device, self.mic_device):
             combo.blockSignals(True)
             combo.clear()
-            combo.addItem("Auto", "")
+            combo.addItem(t("recording.device_auto", lang), "")
             for device in devices:
                 combo.addItem(device, device)
             combo.blockSignals(False)
@@ -185,7 +266,6 @@ class RecordingPage(ScrollPage):
         self._set_buttons(False)
         if action == "recording.start":
             payload = self._payload()
-            # Remember chosen capture settings.
             self.router.config.update({"recording": payload})
             run_async(self.recorder.start, self._on_result, self._on_error, parent=self, payload=payload)
         elif action == "recording.stop":
@@ -239,14 +319,35 @@ class RecordingPage(ScrollPage):
         run_async(self.recorder.list_recordings, self._on_recordings, None, parent=self)
 
     def _on_recordings(self, data: dict) -> None:
-        recordings = data.get("recordings", [])
-        shots = data.get("screenshots", [])
-        if not recordings and not shots:
-            self.list_label.setText(t("recording.empty", self.lang))
-            return
-        lines = [f"● {item['name']} · {fmt_bytes(item['size_bytes'])} · {fmt_time(item['modified'])}" for item in recordings]
-        lines += [f"▣ {item['name']} · {fmt_bytes(item['size_bytes'])} · {fmt_time(item['modified'])}" for item in shots]
-        self.list_label.setText("\n".join(lines))
+        self._recordings = data.get("recordings", [])
+        self._screenshots = data.get("screenshots", [])
+        self._rebuild_recordings()
+
+    def _rebuild_recordings(self) -> None:
+        theme = getattr(self.main, "_theme", None)
+        clear_layout(self.list_box)
+        entries = [
+            (item, "recording", t("files.recordings", self.lang), "danger")
+            for item in self._recordings
+        ] + [
+            (item, "camera", t("files.screenshots", self.lang), "accent")
+            for item in self._screenshots
+        ]
+        has_entries = bool(entries)
+        self.list_empty.setVisible(not has_entries)
+        for item, icon_name, kind_label, tone in entries[:8]:
+            frame, row_layout = list_row()
+            row_layout.addWidget(make_icon_tile(icon_name, theme, tone, 32), 0, alignment=Qt.AlignVCenter)
+            text_col = vbox(spacing=1)
+            text_col.addWidget(make_label(str(item.get("name") or "—"), "ValueLabel"))
+            text_col.addWidget(make_label(
+                f"{kind_label} · {fmt_bytes(item.get('size_bytes'))} · {fmt_time(item.get('modified'))}",
+                "MetricSub",
+            ))
+            row_layout.addLayout(text_col, 1)
+            self.list_box.addWidget(frame)
+        if has_entries:
+            self.list_box.addStretch(1)
 
     def shutdown(self) -> None:
         self.timer.stop()

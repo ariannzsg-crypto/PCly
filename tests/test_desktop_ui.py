@@ -1,6 +1,8 @@
 """Headless tests for desktop UI plumbing: translations, stylesheet, update controller."""
 from __future__ import annotations
 
+import json
+import re
 import sys
 import time
 from pathlib import Path
@@ -84,6 +86,51 @@ def test_stylesheet_is_rtl_aware_and_uses_assets(tmp_path, monkeypatch):
     assert set(changed) == set(assets)
     assert all(changed[key] != assets[key] for key in ("chevron_down", "toggle_on"))
     assert len(list((tmp_path / "ui-assets").glob("*.svg"))) == 5
+
+
+def test_all_translations_have_english_and_persian_text():
+    missing = [key for key, entry in i18n.STRINGS.items() if not entry.get("en") or not entry.get("fa")]
+    assert not missing
+    used = set()
+    for path in (ROOT / "desktop").rglob("*.py"):
+        text = path.read_text(encoding="utf-8")
+        used.update(re.findall(r'\bt\(\s*["\']([a-zA-Z0-9_.]+)["\']', text))
+    assert not sorted(key for key in used if key not in i18n.STRINGS)
+
+
+def test_default_theme_uses_violet_teal_palette_and_catalog_matches():
+    theme = themes.effective_theme({})
+    colors = theme["colors"]
+    assert theme["id"] == "midnight-glass"
+    assert colors["primary"] == "#7c5cff"
+    assert colors["success"] == "#2dd4a8"
+    assert colors["bg"] == "#08080d"
+    catalog = json.loads((ROOT / "shared" / "themes.json").read_text(encoding="utf-8"))
+    web = json.loads((ROOT / "web" / "lib" / "themes.json").read_text(encoding="utf-8"))
+    entry = next(item for item in catalog["themes"] if item["id"] == "midnight-glass")
+    assert entry["colors"]["primary"] == "#7c5cff" and entry["colors"]["success"] == "#2dd4a8"
+    assert catalog == web
+    light = themes.effective_theme({"mode": "light"})
+    assert light["mode"] == "light" and light["colors"]["bg"].startswith("#f")
+    assert light["colors"]["text"] in themes.build_qss(light, {})
+
+
+def test_footer_status_covers_every_update_state(qt_app, tmp_path, monkeypatch):
+    from desktop.app.updates_ui import footer_status
+
+    controller, _cfg = make_controller(tmp_path, monkeypatch)
+    controller.release = sample_release()
+    titles = {}
+    for state in ("idle", "checking", "up_to_date", "available", "downloading", "ready", "installing", "error"):
+        controller.state = state
+        for lang in ("en", "fa"):
+            info = footer_status(controller, lang)
+            assert info["title"] and info["detail"], (state, lang)
+            assert "{" not in info["title"] and "{" not in info["detail"], (state, lang)
+            titles[(state, lang)] = info["title"]
+    assert titles[("available", "en")] != titles[("idle", "en")]
+    assert titles[("ready", "fa")] != titles[("idle", "fa")]
+    assert footer_status(controller, "en")["card_state"] == "error"
 
 
 # ---------- update controller ----------

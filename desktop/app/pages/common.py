@@ -27,7 +27,7 @@ ERROR_LABELS = {
     "coming_soon": "This feature is coming soon.",
     "invalid_curve": "The fan curve is not valid.",
     "invalid_mode": "Unknown fan mode.",
-    "invalid_color": "The color must be a hex value like #ff7a1a.",
+    "invalid_color": "The color must be a hex value like #7c5cff.",
     "invalid_effect": "The effect name is not valid.",
     "path_not_allowed": "That path is outside the PCly output folder.",
     "file_not_found": "File not found.",

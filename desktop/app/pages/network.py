@@ -4,7 +4,20 @@ from __future__ import annotations
 from PySide6.QtCore import QTimer
 
 from ...core.i18n import t
-from ..widgets import MetricCard, ScrollPage, Sparkline, card, fill_table, hbox, make_button, make_label, make_table, set_tone
+from ..visuals import Sparkline
+from ..widgets import (
+    MetricCard,
+    ScrollPage,
+    card,
+    fill_table,
+    hbox,
+    make_button,
+    make_label,
+    make_table,
+    set_tone,
+    stat_block,
+    theme_colors,
+)
 from ..workers import run_async
 from .common import as_number, error_text, fmt_bytes, fmt_num
 
@@ -18,14 +31,19 @@ class NetworkPage(ScrollPage):
         self._busy = False
         self._diag_busy = False
         self._history: list[float | None] = []
+        theme = getattr(main, "_theme", None)
+        colors = theme_colors(theme)
 
         header = self.page_title(t("network.title", self.lang), t("network.subtitle", self.lang))
-        self.refresh_btn = make_button(t("common.refresh", self.lang), on_click=self.refresh, icon="refresh", icon_color=self._text_color())
-        self.diag_btn = make_button(t("network.diagnose", self.lang), "Primary", self.diagnose)
+        self.refresh_btn = make_button(
+            t("common.refresh", self.lang), on_click=self.refresh, icon="refresh", icon_color=colors["text"]
+        )
+        self.diag_btn = make_button(
+            t("network.diagnose", self.lang), "Primary", self.diagnose, icon="ping", icon_color="#ffffff"
+        )
         header.add_action(self.refresh_btn)
         header.add_action(self.diag_btn)
 
-        theme = getattr(main, "_theme", None)
         row = hbox(spacing=12)
         self.down_card = MetricCard(t("network.download", self.lang), "Kbit/s", "download", theme=theme)
         self.up_card = MetricCard(t("network.upload", self.lang), "Kbit/s", "upload", theme=theme)
@@ -35,40 +53,46 @@ class NetworkPage(ScrollPage):
         row.addWidget(self.ping_card)
         self.add_layout(row)
 
-        colors = ((theme or {}).get("colors") or {})
-        chart_card, chart_layout = card(t("network.throughput", self.lang), "Kbit/s")
-        self.spark = Sparkline(colors.get("primary", "#ff7a1a"), 90)
+        chart_card, chart_layout = card(t("network.throughput", self.lang), t("network.range_3m", self.lang))
+        self.spark = Sparkline(colors["success"], 130)
         chart_layout.addWidget(self.spark)
+        stats_row = hbox(spacing=22)
+        self.chart_now = stat_block(stats_row, t("hardware.stat_current", self.lang))
+        self.chart_avg = stat_block(stats_row, t("network.average", self.lang))
+        self.chart_peak = stat_block(stats_row, t("network.peak", self.lang))
+        stats_row.addStretch(1)
+        chart_layout.addLayout(stats_row)
         self.add(chart_card)
 
-        iface_card, iface_layout = card("Interfaces")
-        self.iface_table = make_table(["Name", "Up", "Speed (Mbit/s)", "Addresses", "Sent", "Received"])
+        iface_card, iface_layout = card(t("network.interfaces", self.lang))
+        self.iface_table = make_table([
+            t("network.if_name", self.lang), t("network.if_up", self.lang), t("network.if_speed", self.lang),
+            t("network.if_addresses", self.lang), t("network.if_sent", self.lang), t("network.if_received", self.lang),
+        ])
         self.iface_table.setMinimumHeight(180)
         iface_layout.addWidget(self.iface_table)
         self.add(iface_card)
 
+        columns = hbox(spacing=12)
         per_app_card, per_app_layout = card(t("network.per_app", self.lang))
         self.per_app_label = make_label("", "Muted", wrap=True)
         per_app_layout.addWidget(self.per_app_label)
-        self.add(per_app_card)
+        columns.addWidget(per_app_card, 2)
 
         diag_card, diag_layout = card(t("network.diagnose", self.lang))
         self.diag_label = make_label("", wrap=True)
         diag_layout.addWidget(self.diag_label)
-        self.add(diag_card)
+        columns.addWidget(diag_card, 3)
+        self.add_layout(columns)
         self.finish()
 
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.refresh)
         self.timer.start(2000)
 
-    def _text_color(self) -> str:
-        colors = ((getattr(self.main, "_theme", None) or {}).get("colors") or {})
-        return colors.get("text", "#f6f1e9")
-
     def on_theme(self, theme: dict) -> None:
-        colors = (theme or {}).get("colors") or {}
-        self.spark.set_color(colors.get("primary", "#ff7a1a"))
+        colors = theme_colors(theme)
+        self.spark.set_color(colors["success"])
         for card_widget in (self.down_card, self.up_card, self.ping_card):
             card_widget.set_theme(theme)
 
@@ -97,7 +121,19 @@ class NetworkPage(ScrollPage):
         self.ping_card.set_value(fmt_num(ping, 1), unavailable_text=na)
         self._history.append(down)
         self._history = self._history[-90:]
-        self.spark.set_values(self._history)
+        valid = [value for value in self._history if value is not None]
+        peak = max(valid) if valid else 0.0
+        self.spark.set_values([
+            None if value is None else (value / peak * 100.0 if peak > 0 else 0.0)
+            for value in self._history
+        ])
+        if valid:
+            self.chart_now.setText(f"{fmt_num(valid[-1], 0)} Kbit/s")
+            self.chart_avg.setText(f"{fmt_num(sum(valid) / len(valid), 0)} Kbit/s")
+            self.chart_peak.setText(f"{fmt_num(max(valid), 0)} Kbit/s")
+        else:
+            for label in (self.chart_now, self.chart_avg, self.chart_peak):
+                label.setText("—")
 
         rows = [
             [
@@ -116,9 +152,7 @@ class NetworkPage(ScrollPage):
         if per_app.get("supported"):
             self.per_app_label.setText("\n".join(f"{i.get('name')}: {i.get('down')}" for i in per_app.get("items", [])) or "—")
         else:
-            self.per_app_label.setText(
-                f"{na} — per-app network usage needs an ETW capture driver, which is not included in this version."
-            )
+            self.per_app_label.setText(f"{na} — {t('network.per_app_unavailable', lang)}")
 
     def diagnose(self) -> None:
         if self._diag_busy:

@@ -18,20 +18,20 @@ def _write(directory: Path, name: str, content: str) -> str:
 
 
 def _rgba(hex_color: str, alpha: float) -> str:
-    text = (hex_color or "#ff7a1a").strip().lstrip("#")
+    text = (hex_color or "#7c5cff").strip().lstrip("#")
     if len(text) == 3:
         text = "".join(ch * 2 for ch in text)
     try:
         r, g, b = int(text[0:2], 16), int(text[2:4], 16), int(text[4:6], 16)
     except (ValueError, IndexError):
-        r, g, b = 255, 122, 26
+        r, g, b = 124, 92, 255
     return f"rgba({r},{g},{b},{alpha:.2f})"
 
 
 def ensure_ui_assets(colors: dict) -> dict[str, str]:
     """Return filesystem paths for stylesheet images, regenerated when theme colors change."""
-    primary = str(colors.get("primary") or "#ff7a1a")
-    accent = str(colors.get("accent") or "#ffb347")
+    primary = str(colors.get("primary") or "#7c5cff")
+    accent = str(colors.get("accent") or "#a78bfa")
     muted = str(colors.get("muted") or "#a8a29a")
     bg = str(colors.get("bg") or "#060608")
     signature = hashlib.sha1(f"{primary}|{accent}|{muted}|{bg}".encode("utf-8")).hexdigest()[:8]
@@ -65,7 +65,7 @@ def ensure_ui_assets(colors: dict) -> dict[str, str]:
         f'<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="0">'
         f'<stop offset="0" stop-color="{primary}"/><stop offset="1" stop-color="{accent}"/></linearGradient></defs>'
         '<rect x="1" y="1" width="36" height="20" rx="10" fill="url(#g)"/>'
-        f'<circle cx="27" cy="11" r="7" fill="{bg}"/></svg>'
+        '<circle cx="27" cy="11" r="7" fill="#ffffff"/></svg>'
     )
     assets = {
         "chevron_down": _write(directory, f"chevron-down-{signature}.svg", chevron(muted)),

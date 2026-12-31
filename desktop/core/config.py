@@ -59,7 +59,7 @@ def default_config() -> dict[str, Any]:
             "theme_id": "midnight-glass",
             "primary": None,
             "accent": None,
-            "opacity": 0.58,
+            "opacity": 0.85,
             "blur": 18,
             "animations": True,
             "mode": "auto",
@@ -87,7 +87,7 @@ def default_config() -> dict[str, Any]:
         "rgb": {
             "backend": "auto",
             "openrgb_path": "",
-            "profile": {"color": "#ff7a1a", "effect": "static", "speed": 50, "brightness": 100},
+            "profile": {"color": "#7c5cff", "effect": "static", "speed": 50, "brightness": 100},
         },
         "game_profiles": {},
         "updates": {

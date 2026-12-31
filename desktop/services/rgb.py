@@ -174,7 +174,7 @@ class RgbService:
         profile = dict(self.config.get_path("rgb.profile", {}) or {})
         if on:
             devices = self._list() if not payload.get("device_id") else [{"index": int(self._device_index(payload))}]
-            color = _parse_color(profile.get("color") or "#ff7a1a")
+            color = _parse_color(profile.get("color") or "#7c5cff")
             for device in devices:
                 proc = self._run(["--device", str(device["index"]), "--color", color])
                 if proc.returncode != 0:

@@ -16,9 +16,11 @@ from ..widgets import (
     hbox,
     make_badge,
     make_button,
+    make_chip,
     make_label,
     set_badge_variant,
     set_tone,
+    vbox,
 )
 from ..workers import run_async
 from .common import error_text, fmt_time
@@ -33,11 +35,13 @@ class ConnectionPage(ScrollPage):
         self.lang = main.lang
         self._busy = False
         self._request: dict | None = None
-
         header = self.page_title(t("connection.title", self.lang), t("connection.subtitle", self.lang))
         self.state_badge = make_badge("", "muted")
         header.add_action(self.state_badge)
 
+        columns = hbox(spacing=12)
+
+        left_col = vbox(spacing=12)
         status_card, status_layout = card(t("connection.status_title", self.lang), t("connection.status_subtitle", self.lang))
         grid = QGridLayout()
         grid.setHorizontalSpacing(18)
@@ -58,28 +62,45 @@ class ConnectionPage(ScrollPage):
             grid.addWidget(value, row, 1)
             self.value_labels[key] = value
         status_layout.addLayout(grid)
-        self.new_btn = make_button(t("connection.new_request", self.lang), "Primary", self.new_request)
-        self.unlink_btn = make_button(t("connection.disconnect", self.lang), "Danger", self.unlink)
+        self.new_btn = make_button(
+            t("connection.new_request", self.lang), "Primary", self.new_request, icon="connection", icon_color="#ffffff"
+        )
+        self.unlink_btn = make_button(
+            t("connection.disconnect", self.lang), "Danger", self.unlink, icon="close", icon_color="#ffffff"
+        )
         status_layout.addLayout(hbox(self.new_btn, None, self.unlink_btn))
-        self.add(status_card)
+        left_col.addWidget(status_card)
 
-        request_card, request_layout = card(t("connection.request_code", self.lang))
+        steps_card, steps_layout = card(t("connection.steps_title", self.lang))
+        steps_col = vbox(spacing=8)
+        for number, key in (("1", "connection.step1"), ("2", "connection.step2"), ("3", "connection.step3")):
+            steps_col.addLayout(hbox(make_chip(number, "accent"), make_label(t(key, self.lang), "ValueLabel", wrap=True), spacing=9))
+        steps_layout.addLayout(steps_col)
+        left_col.addWidget(steps_card)
+        left_col.addStretch(1)
+        columns.addLayout(left_col, 3)
+
+        request_card, request_layout = card(t("connection.request_code", self.lang), t("connection.code", self.lang))
         self.request_code_label = make_label("—", "CodeDisplay")
         self.request_code_label.setAlignment(Qt.AlignCenter)
         self.request_code_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
         request_layout.addWidget(self.request_code_label)
         self.expiry_label = make_label("", "Muted")
+        self.expiry_label.setAlignment(Qt.AlignCenter)
         request_layout.addWidget(self.expiry_label)
-        request_layout.addWidget(make_label(t("connection.instructions", self.lang), "Muted", wrap=True))
+        request_layout.addWidget(make_label(t("connection.request_hint", self.lang), "Muted", wrap=True))
         self.code_edit = QLineEdit()
         self.code_edit.setPlaceholderText(t("connection.code_placeholder", self.lang))
         self.code_edit.setMinimumHeight(40)
         self.code_edit.returnPressed.connect(self.connect_device)
-        self.connect_btn = make_button(t("connection.connect", self.lang), "Primary", self.connect_device)
-        request_layout.addLayout(hbox(self.code_edit, self.connect_btn))
+        self.connect_btn = make_button(
+            t("connection.connect", self.lang), "Primary", self.connect_device, icon="check", icon_color="#ffffff"
+        )
+        request_layout.addLayout(hbox(self.code_edit, self.connect_btn, spacing=8))
         self.result_label = make_label("", wrap=True)
         request_layout.addWidget(self.result_label)
-        self.add(request_card)
+        columns.addWidget(request_card, 2)
+        self.add_layout(columns)
         self.finish()
         self._update_status()
 

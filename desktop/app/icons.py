@@ -299,6 +299,107 @@ def paint_icon(painter: QPainter, name: str, rect: QRectF, color: QColor, stroke
         painter.drawEllipse(QPointF(12, 12), 8.5, 8.5)
         painter.drawLine(QPointF(12, 11), QPointF(12, 16.5))
         _dot(painter, 12, 7.8, 1.1, c)
+    elif name == "minimize":
+        painter.drawLine(QPointF(5, 12), QPointF(19, 12))
+    elif name == "maximize":
+        painter.drawRoundedRect(QRectF(5, 5, 14, 14), 1.6, 1.6)
+    elif name == "restore":
+        painter.drawRoundedRect(QRectF(4.5, 8.5, 11, 11), 1.5, 1.5)
+        _poly(painter, [(8.5, 8.5), (8.5, 4.5), (19.5, 4.5), (19.5, 15.5), (15.5, 15.5)])
+    elif name in {"star", "star_filled"}:
+        import math as _m
+        pts = []
+        for i in range(10):
+            angle = _m.radians(-90 + i * 36)
+            radius = 8.4 if i % 2 == 0 else 3.8
+            pts.append(QPointF(12 + _m.cos(angle) * radius, 12 + _m.sin(angle) * radius))
+        path = QPainterPath(pts[0])
+        for pt in pts[1:]:
+            path.lineTo(pt)
+        path.closeSubpath()
+        if name == "star_filled":
+            painter.setPen(Qt.NoPen)
+            painter.setBrush(QBrush(c))
+            painter.drawPath(path)
+        else:
+            painter.drawPath(path)
+    elif name == "volume":
+        path = QPainterPath(QPointF(4, 9.2))
+        path.lineTo(7.6, 9.2)
+        path.lineTo(12.6, 5.2)
+        path.lineTo(12.6, 18.8)
+        path.lineTo(7.6, 14.8)
+        path.lineTo(4, 14.8)
+        path.closeSubpath()
+        painter.drawPath(path)
+        _arc(painter, QRectF(12.4, 8.2, 6.4, 7.6), -55, 110)
+        _arc(painter, QRectF(11.4, 5.6, 10.4, 12.8), -50, 100)
+    elif name == "mic":
+        painter.drawRoundedRect(QRectF(9, 3, 6, 11.2), 3, 3)
+        _arc(painter, QRectF(5.6, 9.6, 12.8, 9.4), 200, 140)
+        painter.drawLine(QPointF(12, 19), QPointF(12, 21.2))
+        painter.drawLine(QPointF(8.4, 21.2), QPointF(15.6, 21.2))
+    elif name == "monitor":
+        painter.drawRoundedRect(QRectF(3, 4.5, 18, 12.2), 2, 2)
+        painter.drawLine(QPointF(12, 16.7), QPointF(12, 20.2))
+        painter.drawLine(QPointF(8.2, 20.4), QPointF(15.8, 20.4))
+    elif name == "crop":
+        _poly(painter, [(4, 8.5), (4, 4), (8.5, 4)])
+        _poly(painter, [(15.5, 4), (20, 4), (20, 8.5)])
+        _poly(painter, [(20, 15.5), (20, 20), (15.5, 20)])
+        _poly(painter, [(8.5, 20), (4, 20), (4, 15.5)])
+    elif name == "sliders":
+        painter.drawLine(QPointF(4, 7), QPointF(6.6, 7))
+        painter.drawLine(QPointF(11.4, 7), QPointF(20, 7))
+        painter.drawEllipse(QPointF(9, 7), 2.4, 2.4)
+        painter.drawLine(QPointF(4, 12), QPointF(12.6, 12))
+        painter.drawLine(QPointF(17.4, 12), QPointF(20, 12))
+        painter.drawEllipse(QPointF(15, 12), 2.4, 2.4)
+        painter.drawLine(QPointF(4, 17), QPointF(5.6, 17))
+        painter.drawLine(QPointF(10.4, 17), QPointF(20, 17))
+        painter.drawEllipse(QPointF(8, 17), 2.4, 2.4)
+    elif name == "palette":
+        painter.drawEllipse(QPointF(12, 12), 8.5, 8.5)
+        _dot(painter, 8.2, 10.0, 1.15, c)
+        _dot(painter, 12.0, 7.6, 1.15, c)
+        _dot(painter, 15.8, 10.0, 1.15, c)
+        _dot(painter, 15.0, 14.8, 1.15, c)
+        _dot(painter, 9.4, 15.2, 1.15, c)
+    elif name == "send":
+        path = QPainterPath(QPointF(20.8, 3.2))
+        path.lineTo(3.2, 10.4)
+        path.lineTo(10.2, 13.4)
+        path.lineTo(13.4, 20.6)
+        path.closeSubpath()
+        painter.drawPath(path)
+        painter.drawLine(QPointF(10.2, 13.4), QPointF(20.8, 3.2))
+    elif name == "bolt":
+        path = QPainterPath(QPointF(13.2, 2.8))
+        path.lineTo(5.4, 13.4)
+        path.lineTo(11.2, 13.4)
+        path.lineTo(10.6, 21.2)
+        path.lineTo(18.6, 10.4)
+        path.lineTo(12.8, 10.4)
+        path.closeSubpath()
+        painter.drawPath(path)
+    elif name == "chevron_right":
+        _poly(painter, [(9.5, 5.5), (16, 12), (9.5, 18.5)])
+    elif name == "language":
+        path = QPainterPath(QPointF(3.5, 6.4))
+        path.cubicTo(3.5, 5.3, 4.4, 4.4, 5.5, 4.4)
+        path.lineTo(18.5, 4.4)
+        path.cubicTo(19.6, 4.4, 20.5, 5.3, 20.5, 6.4)
+        path.lineTo(20.5, 13.2)
+        path.cubicTo(20.5, 14.3, 19.6, 15.2, 18.5, 15.2)
+        path.lineTo(11.4, 15.2)
+        path.lineTo(7.2, 19.2)
+        path.lineTo(7.2, 15.2)
+        path.lineTo(5.5, 15.2)
+        path.cubicTo(4.4, 15.2, 3.5, 14.3, 3.5, 13.2)
+        path.closeSubpath()
+        painter.drawPath(path)
+        painter.drawLine(QPointF(7.6, 8.4), QPointF(16.4, 8.4))
+        painter.drawLine(QPointF(7.6, 11.6), QPointF(13.2, 11.6))
     else:
         painter.drawEllipse(QPointF(12, 12), 8.3, 8.3)
     painter.restore()
@@ -351,7 +452,7 @@ def badge_pixmap(
     return pixmap
 
 
-def logo_pixmap(size: int = 40, primary: str = "#ff7a1a", accent: str = "#ffb347", bg: str = "#0b0b0f") -> QPixmap:
+def logo_pixmap(size: int = 40, primary: str = "#7c5cff", accent: str = "#a78bfa", bg: str = "#08080d") -> QPixmap:
     dpr = 2.0
     pixmap = QPixmap(int(size * dpr), int(size * dpr))
     pixmap.fill(Qt.transparent)
@@ -369,7 +470,7 @@ def logo_pixmap(size: int = 40, primary: str = "#ff7a1a", accent: str = "#ffb347
     font.setPixelSize(int(size * 0.6))
     font.setWeight(QFont.Black)
     painter.setFont(font)
-    painter.setPen(QColor(bg))
+    painter.setPen(QColor("#ffffff"))
     painter.drawText(rect.adjusted(0, -1, 0, 0), Qt.AlignCenter, "P")
     painter.end()
     return pixmap

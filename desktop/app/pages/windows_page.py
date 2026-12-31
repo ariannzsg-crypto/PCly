@@ -4,7 +4,19 @@ from __future__ import annotations
 from PySide6.QtWidgets import QComboBox, QSpinBox
 
 from ...core.i18n import t
-from ..widgets import ScrollPage, card, confirm_dialog, fill_table, hbox, make_button, make_label, make_table, set_tone
+from ..widgets import (
+    IconActionTile,
+    ScrollPage,
+    card,
+    confirm_dialog,
+    fill_table,
+    hbox,
+    make_button,
+    make_label,
+    make_table,
+    set_tone,
+    theme_colors,
+)
 from ..workers import run_async
 from .common import error_text
 
@@ -17,23 +29,27 @@ class WindowsPage(ScrollPage):
         self.lang = main.lang
         self._busy = False
         self._items: list[dict] = []
+        theme = getattr(main, "_theme", None)
+        colors = theme_colors(theme)
 
         self.page_title(t("windows.title", self.lang), t("windows.subtitle", self.lang))
         self.result_label = make_label("", wrap=True)
         self.add(self.result_label)
 
         power_card, power_layout = card(t("windows.power_actions", self.lang))
-        row = hbox(spacing=8)
-        for action, key in (
-            ("shutdown", "windows.shutdown"),
-            ("restart", "windows.restart"),
-            ("sleep", "windows.sleep"),
-            ("hibernate", "windows.hibernate"),
-            ("lock", "windows.lock"),
+        row = hbox(spacing=10)
+        self.power_tiles: list[IconActionTile] = []
+        for action, key, icon_name, danger in (
+            ("shutdown", "windows.shutdown", "power", True),
+            ("restart", "windows.restart", "refresh", True),
+            ("sleep", "windows.sleep", "clock", False),
+            ("hibernate", "windows.hibernate", "download", False),
+            ("lock", "windows.lock", "shield", False),
         ):
-            row.addWidget(make_button(t(key, self.lang), "Danger" if action in {"shutdown", "restart"} else None,
-                                      lambda checked=False, a=action: self.power(a)))
-        row.addStretch(1)
+            tile = IconActionTile(icon_name, t(key, self.lang), theme=theme, tone="danger" if danger else "primary", danger=danger)
+            tile.clicked.connect(lambda a=action: self.power(a))
+            self.power_tiles.append(tile)
+            row.addWidget(tile, 1)
         power_layout.addLayout(row)
         self.add(power_card)
 
@@ -47,7 +63,16 @@ class WindowsPage(ScrollPage):
         self.schedule_action.addItem(t("windows.restart", self.lang), "restart")
         self.schedule_btn = make_button(t("common.apply", self.lang), "Primary", self.schedule)
         self.cancel_btn = make_button(t("windows.cancel_schedule", self.lang), on_click=self.cancel_schedule)
-        schedule_layout.addLayout(hbox(self.minutes, self.schedule_action, self.schedule_btn, None, self.cancel_btn))
+        schedule_layout.addLayout(hbox(
+            make_label(t("windows.schedule_minutes", self.lang), "KeyLabel"),
+            self.minutes,
+            make_label(t("windows.schedule_action", self.lang), "KeyLabel"),
+            self.schedule_action,
+            self.schedule_btn,
+            None,
+            self.cancel_btn,
+            spacing=9,
+        ))
         self.add(schedule_card)
 
         startup_card, startup_layout = card(t("windows.startup", self.lang))
@@ -55,16 +80,18 @@ class WindowsPage(ScrollPage):
         self.startup_table.setMinimumHeight(240)
         self.startup_table.itemSelectionChanged.connect(self._update_buttons)
         startup_layout.addWidget(self.startup_table)
-        self.toggle_btn = make_button("Enable / Disable", on_click=self.toggle_startup)
-        self.refresh_btn = make_button(t("common.refresh", self.lang), on_click=self.load_startup, icon="refresh", icon_color=self._text_color())
+        self.toggle_btn = make_button(t("windows.startup_enable", self.lang), on_click=self.toggle_startup)
+        self.refresh_btn = make_button(
+            t("common.refresh", self.lang), on_click=self.load_startup, icon="refresh", icon_color=colors["text"]
+        )
         startup_layout.addLayout(hbox(None, self.refresh_btn, self.toggle_btn))
         self.add(startup_card)
         self.finish()
         self._update_buttons()
 
-    def _text_color(self) -> str:
-        colors = ((getattr(self.main, "_theme", None) or {}).get("colors") or {})
-        return colors.get("text", "#f6f1e9")
+    def on_theme(self, theme: dict) -> None:
+        for tile in self.power_tiles:
+            tile.set_theme(theme)
 
     def on_show(self) -> None:
         self.load_startup()
@@ -131,7 +158,7 @@ class WindowsPage(ScrollPage):
         ]
         fill_table(self.startup_table, rows)
         if not data.get("supported", True):
-            set_tone(self.result_label, "Startup list is available on Windows only.", "warning")
+            set_tone(self.result_label, t("windows.startup_supported_only", self.lang), "warning")
         self._update_buttons()
 
     def _selected(self) -> dict | None:
