@@ -4,7 +4,7 @@ from __future__ import annotations
 from PySide6.QtWidgets import QComboBox, QSpinBox
 
 from ...core.i18n import t
-from ..widgets import ScrollPage, card, confirm_dialog, fill_table, hbox, make_button, make_label, make_table
+from ..widgets import ScrollPage, card, confirm_dialog, fill_table, hbox, make_button, make_label, make_table, set_tone
 from ..workers import run_async
 from .common import error_text
 
@@ -22,8 +22,8 @@ class WindowsPage(ScrollPage):
         self.result_label = make_label("", wrap=True)
         self.add(self.result_label)
 
-        power_card, power_layout = card(t("windows.title", self.lang))
-        row = hbox()
+        power_card, power_layout = card(t("windows.power_actions", self.lang))
+        row = hbox(spacing=8)
         for action, key in (
             ("shutdown", "windows.shutdown"),
             ("restart", "windows.restart"),
@@ -41,12 +41,13 @@ class WindowsPage(ScrollPage):
         self.minutes = QSpinBox()
         self.minutes.setRange(1, 10080)
         self.minutes.setValue(60)
+        self.minutes.setMinimumWidth(110)
         self.schedule_action = QComboBox()
         self.schedule_action.addItem(t("windows.shutdown", self.lang), "shutdown")
         self.schedule_action.addItem(t("windows.restart", self.lang), "restart")
         self.schedule_btn = make_button(t("common.apply", self.lang), "Primary", self.schedule)
         self.cancel_btn = make_button(t("windows.cancel_schedule", self.lang), on_click=self.cancel_schedule)
-        schedule_layout.addLayout(hbox(self.minutes, self.schedule_action, self.schedule_btn, self.cancel_btn))
+        schedule_layout.addLayout(hbox(self.minutes, self.schedule_action, self.schedule_btn, None, self.cancel_btn))
         self.add(schedule_card)
 
         startup_card, startup_layout = card(t("windows.startup", self.lang))
@@ -55,11 +56,15 @@ class WindowsPage(ScrollPage):
         self.startup_table.itemSelectionChanged.connect(self._update_buttons)
         startup_layout.addWidget(self.startup_table)
         self.toggle_btn = make_button("Enable / Disable", on_click=self.toggle_startup)
-        self.refresh_btn = make_button(t("common.refresh", self.lang), on_click=self.load_startup)
+        self.refresh_btn = make_button(t("common.refresh", self.lang), on_click=self.load_startup, icon="refresh", icon_color=self._text_color())
         startup_layout.addLayout(hbox(None, self.refresh_btn, self.toggle_btn))
         self.add(startup_card)
         self.finish()
         self._update_buttons()
+
+    def _text_color(self) -> str:
+        colors = ((getattr(self.main, "_theme", None) or {}).get("colors") or {})
+        return colors.get("text", "#f6f1e9")
 
     def on_show(self) -> None:
         self.load_startup()
@@ -96,7 +101,7 @@ class WindowsPage(ScrollPage):
 
     def _on_error(self, message: str) -> None:
         self._set_busy(False)
-        self.result_label.setText(f"✕ {error_text(message)}")
+        set_tone(self.result_label, f"✕ {error_text(message)}", "error")
 
     def _on_result(self, result: dict) -> None:
         self._set_busy(False)
@@ -108,7 +113,7 @@ class WindowsPage(ScrollPage):
             text = f"✓ {result['action']} command sent"
         else:
             text = f"✓ {result}"
-        self.result_label.setText(text)
+        set_tone(self.result_label, text, "success")
 
     def load_startup(self) -> None:
         if self._busy:
@@ -126,7 +131,7 @@ class WindowsPage(ScrollPage):
         ]
         fill_table(self.startup_table, rows)
         if not data.get("supported", True):
-            self.result_label.setText("Startup list is available on Windows only.")
+            set_tone(self.result_label, "Startup list is available on Windows only.", "warning")
         self._update_buttons()
 
     def _selected(self) -> dict | None:
@@ -150,5 +155,5 @@ class WindowsPage(ScrollPage):
 
     def _on_startup_set(self, result: dict) -> None:
         self._set_busy(False)
-        self.result_label.setText(f"✓ {result.get('name')}: {'enabled' if result.get('enabled') else 'disabled'}")
+        set_tone(self.result_label, f"✓ {result.get('name')}: {'enabled' if result.get('enabled') else 'disabled'}", "success")
         self.load_startup()

@@ -2,9 +2,9 @@
 from __future__ import annotations
 
 from ...core.i18n import t
-from ..widgets import ScrollPage, card, hbox, make_button, make_label
+from ..widgets import ScrollPage, card, hbox, make_badge, make_button, make_label, set_tone
 from ..workers import run_async
-from .common import as_number, fmt_num
+from .common import fmt_num
 
 FEATURE_KEYS = [
     ("gpu.overclock", "Overclock"),
@@ -25,9 +25,11 @@ class GpuPage(ScrollPage):
         self.lang = main.lang
         self._busy = False
 
-        self.page_title(t("gpu.title", self.lang), t("gpu.subtitle", self.lang))
-        self.refresh_btn = make_button(t("common.refresh", self.lang), on_click=self.refresh)
-        self.add_layout(hbox(make_label(t("gpu.notice", self.lang), "Muted", wrap=True), None, self.refresh_btn))
+        header = self.page_title(t("gpu.title", self.lang), t("gpu.subtitle", self.lang))
+        self.refresh_btn = make_button(t("common.refresh", self.lang), on_click=self.refresh, icon="refresh", icon_color=self._text_color())
+        header.add_action(self.refresh_btn)
+        self.notice = make_label(t("gpu.notice", self.lang), "Muted", wrap=True)
+        self.add(self.notice)
 
         info_card, info_layout = card("GPU", "Live status")
         self.info_label = make_label("", wrap=True)
@@ -37,11 +39,15 @@ class GpuPage(ScrollPage):
         features_card, features_layout = card(t("gpu.title", self.lang))
         self.feature_labels = {}
         for key, _fallback in FEATURE_KEYS:
-            value = make_label(t("common.unavailable", self.lang), "Muted")
+            value = make_badge(t("common.coming_soon", self.lang), "warning")
             self.feature_labels[key] = value
-            features_layout.addLayout(hbox(make_label(t(key, self.lang)), None, make_label(t("common.coming_soon", self.lang), "BadgeSoon")))
+            features_layout.addLayout(hbox(make_label(t(key, self.lang)), None, value))
         self.add(features_card)
         self.finish()
+
+    def _text_color(self) -> str:
+        colors = ((getattr(self.main, "_theme", None) or {}).get("colors") or {})
+        return colors.get("text", "#f6f1e9")
 
     def on_show(self) -> None:
         self.refresh()
@@ -56,13 +62,13 @@ class GpuPage(ScrollPage):
     def _on_error(self, message: str) -> None:
         self._busy = False
         self.refresh_btn.setEnabled(True)
-        self.info_label.setText(f"✕ {message}")
+        set_tone(self.info_label, f"✕ {message}", "error")
 
     def _on_result(self, result: dict) -> None:
         self._busy = False
         self.refresh_btn.setEnabled(True)
         if not result.get("ok"):
-            self.info_label.setText(f"✕ {result.get('error')}")
+            set_tone(self.info_label, f"✕ {result.get('error')}", "error")
             return
         data = result.get("data", {})
         gpu = data.get("gpu", {})
@@ -85,4 +91,13 @@ class GpuPage(ScrollPage):
         tuning = data.get("tuning", {})
         enabled = bool(tuning.get("enabled"))
         for key, _fallback in FEATURE_KEYS:
-            self.feature_labels[key].setText(t("common.coming_soon", lang) if not enabled else "—")
+            badge = self.feature_labels[key]
+            if enabled:
+                badge.setText("—")
+                badge.setObjectName("BadgeMuted")
+            else:
+                badge.setText(t("common.coming_soon", lang))
+            style = badge.style()
+            if style is not None:
+                style.unpolish(badge)
+                style.polish(badge)

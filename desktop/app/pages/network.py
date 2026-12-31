@@ -4,7 +4,7 @@ from __future__ import annotations
 from PySide6.QtCore import QTimer
 
 from ...core.i18n import t
-from ..widgets import MetricCard, ScrollPage, Sparkline, card, fill_table, hbox, make_button, make_label, make_table
+from ..widgets import MetricCard, ScrollPage, Sparkline, card, fill_table, hbox, make_button, make_label, make_table, set_tone
 from ..workers import run_async
 from .common import as_number, error_text, fmt_bytes, fmt_num
 
@@ -19,22 +19,25 @@ class NetworkPage(ScrollPage):
         self._diag_busy = False
         self._history: list[float | None] = []
 
-        self.page_title(t("network.title", self.lang), t("network.subtitle", self.lang))
-        self.refresh_btn = make_button(t("common.refresh", self.lang), on_click=self.refresh)
+        header = self.page_title(t("network.title", self.lang), t("network.subtitle", self.lang))
+        self.refresh_btn = make_button(t("common.refresh", self.lang), on_click=self.refresh, icon="refresh", icon_color=self._text_color())
         self.diag_btn = make_button(t("network.diagnose", self.lang), "Primary", self.diagnose)
-        self.add_layout(hbox(None, self.refresh_btn, self.diag_btn))
+        header.add_action(self.refresh_btn)
+        header.add_action(self.diag_btn)
 
-        row = hbox()
-        self.down_card = MetricCard(t("network.download", self.lang), "Kbit/s", "↓")
-        self.up_card = MetricCard(t("network.upload", self.lang), "Kbit/s", "↑")
-        self.ping_card = MetricCard(t("network.ping", self.lang), "ms", "◎")
+        theme = getattr(main, "_theme", None)
+        row = hbox(spacing=12)
+        self.down_card = MetricCard(t("network.download", self.lang), "Kbit/s", "download", theme=theme)
+        self.up_card = MetricCard(t("network.upload", self.lang), "Kbit/s", "upload", theme=theme)
+        self.ping_card = MetricCard(t("network.ping", self.lang), "ms", "ping", theme=theme)
         row.addWidget(self.down_card)
         row.addWidget(self.up_card)
         row.addWidget(self.ping_card)
         self.add_layout(row)
 
-        chart_card, chart_layout = card(t("network.download", self.lang), "Kbit/s")
-        self.spark = Sparkline("#ff7a1a", 90)
+        colors = ((theme or {}).get("colors") or {})
+        chart_card, chart_layout = card(t("network.throughput", self.lang), "Kbit/s")
+        self.spark = Sparkline(colors.get("primary", "#ff7a1a"), 90)
         chart_layout.addWidget(self.spark)
         self.add(chart_card)
 
@@ -59,6 +62,16 @@ class NetworkPage(ScrollPage):
         self.timer.timeout.connect(self.refresh)
         self.timer.start(2000)
 
+    def _text_color(self) -> str:
+        colors = ((getattr(self.main, "_theme", None) or {}).get("colors") or {})
+        return colors.get("text", "#f6f1e9")
+
+    def on_theme(self, theme: dict) -> None:
+        colors = (theme or {}).get("colors") or {}
+        self.spark.set_color(colors.get("primary", "#ff7a1a"))
+        for card_widget in (self.down_card, self.up_card, self.ping_card):
+            card_widget.set_theme(theme)
+
     def on_show(self) -> None:
         self.refresh()
 
@@ -70,7 +83,7 @@ class NetworkPage(ScrollPage):
 
     def _on_error(self, message: str) -> None:
         self._busy = False
-        self.diag_label.setText(f"✕ {error_text(message)}")
+        set_tone(self.diag_label, f"✕ {error_text(message)}", "error")
 
     def _on_data(self, data: dict) -> None:
         self._busy = False
@@ -112,19 +125,19 @@ class NetworkPage(ScrollPage):
             return
         self._diag_busy = True
         self.diag_btn.setEnabled(False)
-        self.diag_label.setText("…")
+        set_tone(self.diag_label, "…", "muted")
         run_async(self.router.network.diagnose, self._on_diag, self._on_diag_error, parent=self)
 
     def _on_diag_error(self, message: str) -> None:
         self._diag_busy = False
         self.diag_btn.setEnabled(True)
-        self.diag_label.setText(f"✕ {error_text(message)}")
+        set_tone(self.diag_label, f"✕ {error_text(message)}", "error")
 
     def _on_diag(self, data: dict) -> None:
         self._diag_busy = False
         self.diag_btn.setEnabled(True)
         lines = [f"{'✓' if check.get('ok') else '✕'} {check.get('name')}: {check.get('detail')}" for check in data.get("checks", [])]
-        self.diag_label.setText("\n".join(lines) or "—")
+        set_tone(self.diag_label, "\n".join(lines) or "—", "muted")
 
     def shutdown(self) -> None:
         self.timer.stop()

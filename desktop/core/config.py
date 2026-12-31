@@ -90,6 +90,11 @@ def default_config() -> dict[str, Any]:
             "profile": {"color": "#ff7a1a", "effect": "static", "speed": 50, "brightness": 100},
         },
         "game_profiles": {},
+        "updates": {
+            "auto_check": True,
+            "dismissed_version": None,
+            "last_checked": None,
+        },
     }
 
 

@@ -1,12 +1,22 @@
 """Gaming Center page: installed games, profiles and performance history."""
 from __future__ import annotations
 
-from PySide6.QtWidgets import QComboBox, QLineEdit, QSpinBox
+from PySide6.QtWidgets import QComboBox, QGridLayout, QLineEdit, QSpinBox
 
 from ...core.i18n import t
-from ..widgets import MetricCard, ScrollPage, card, fill_table, hbox, make_button, make_label, make_table
+from ..widgets import (
+    MetricCard,
+    ScrollPage,
+    card,
+    fill_table,
+    hbox,
+    make_button,
+    make_label,
+    make_table,
+    set_tone,
+)
 from ..workers import run_async
-from .common import as_number, fmt_num, fmt_time
+from .common import fmt_num, fmt_time
 
 
 class GamingPage(ScrollPage):
@@ -18,15 +28,17 @@ class GamingPage(ScrollPage):
         self._busy = False
         self._games: list[dict] = []
 
-        self.page_title(t("gaming.title", self.lang), t("gaming.subtitle", self.lang))
-        self.refresh_btn = make_button(t("common.refresh", self.lang), on_click=self.refresh)
+        header = self.page_title(t("gaming.title", self.lang), t("gaming.subtitle", self.lang))
+        self.refresh_btn = make_button(t("common.refresh", self.lang), on_click=self.refresh, icon="refresh", icon_color=self._text_color())
+        header.add_action(self.refresh_btn)
         self.note = make_label(t("gaming.fps_note", self.lang), "Muted", wrap=True)
-        self.add_layout(hbox(self.note, None, self.refresh_btn))
+        self.add(self.note)
 
-        metrics_row = hbox()
-        self.running_card = MetricCard(t("gaming.active", self.lang), "", "◆")
-        self.fps_card = MetricCard(t("dash.fps", self.lang), "FPS", "▶")
-        self.frame_card = MetricCard("Frame Time", "ms", "◷")
+        theme = getattr(main, "_theme", None)
+        metrics_row = hbox(spacing=12)
+        self.running_card = MetricCard(t("gaming.active", self.lang), "", "gaming", theme=theme)
+        self.fps_card = MetricCard(t("dash.fps", self.lang), "FPS", "fps", theme=theme)
+        self.frame_card = MetricCard("Frame Time", "ms", "clock", theme=theme)
         metrics_row.addWidget(self.running_card)
         metrics_row.addWidget(self.fps_card)
         metrics_row.addWidget(self.frame_card)
@@ -39,6 +51,11 @@ class GamingPage(ScrollPage):
         self.add(games_card)
 
         editor_card, editor_layout = card(t("gaming.profile", self.lang))
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(12)
+        grid.setVerticalSpacing(10)
+        grid.setColumnStretch(1, 1)
+        grid.setColumnStretch(3, 1)
         self.game_combo = QComboBox()
         self.game_combo.currentIndexChanged.connect(self._fill_profile_fields)
         self.profile_name = QLineEdit()
@@ -49,23 +66,39 @@ class GamingPage(ScrollPage):
         self.fps_limit.setSpecialValueText("—")
         self.notes = QLineEdit()
         self.save_btn = make_button(t("common.save", self.lang), "Primary", self.save_profile)
-        editor_layout.addWidget(make_label(t("gaming.games", self.lang), "Muted"))
-        editor_layout.addWidget(self.game_combo)
-        editor_layout.addLayout(hbox(make_label(t("gaming.profile", self.lang), "Muted"), None, self.profile_name))
-        editor_layout.addLayout(hbox(make_label(t("dash.cpu_clock", self.lang), "Muted"), None, self.resolution_combo, self.fps_limit))
-        editor_layout.addLayout(hbox(make_label(t("gaming.performance", self.lang), "Muted"), None, self.notes, self.save_btn))
+
+        grid.addWidget(make_label(t("gaming.game", self.lang), "KeyLabel"), 0, 0)
+        grid.addWidget(self.game_combo, 0, 1)
+        grid.addWidget(make_label(t("gaming.profile", self.lang), "KeyLabel"), 0, 2)
+        grid.addWidget(self.profile_name, 0, 3)
+        grid.addWidget(make_label("Resolution", "KeyLabel"), 1, 0)
+        grid.addWidget(self.resolution_combo, 1, 1)
+        grid.addWidget(make_label("FPS Limit", "KeyLabel"), 1, 2)
+        grid.addWidget(self.fps_limit, 1, 3)
+        grid.addWidget(make_label("Notes", "KeyLabel"), 2, 0)
+        grid.addWidget(self.notes, 2, 1, 1, 2)
+        grid.addWidget(self.save_btn, 2, 3)
+        editor_layout.addLayout(grid)
         self.save_result = make_label("", "Muted")
         editor_layout.addWidget(self.save_result)
         self.add(editor_card)
 
         history_card, history_layout = card(t("gaming.performance", self.lang))
+        self.history_label = make_label(t("gaming.performance", self.lang), "Muted")
         self.history_table = make_table(["Game", "Started", "Duration (s)", "Avg FPS", "Avg CPU %", "Avg GPU %", "Max CPU °C", "Max GPU °C"])
         self.history_table.setMinimumHeight(220)
-        self.history_label = make_label(t("gaming.performance", self.lang), "Muted")
         history_layout.addWidget(self.history_label)
         history_layout.addWidget(self.history_table)
         self.add(history_card)
         self.finish()
+
+    def _text_color(self) -> str:
+        colors = ((getattr(self.main, "_theme", None) or {}).get("colors") or {})
+        return colors.get("text", "#f6f1e9")
+
+    def on_theme(self, theme: dict) -> None:
+        for metric in (self.running_card, self.fps_card, self.frame_card):
+            metric.set_theme(theme)
 
     def on_show(self) -> None:
         self.refresh()
@@ -83,7 +116,7 @@ class GamingPage(ScrollPage):
     def _on_error(self, message: str) -> None:
         self._busy = False
         self.refresh_btn.setEnabled(True)
-        self.history_label.setText(message)
+        set_tone(self.history_label, f"✕ {message}", "error")
 
     def _on_data(self, data: dict) -> None:
         self._busy = False
@@ -144,7 +177,7 @@ class GamingPage(ScrollPage):
             for session in sessions
         ]
         fill_table(self.history_table, rows)
-        self.history_label.setText(f"{t('gaming.history', lang)} · {history.get('sample_count', 0)} samples")
+        set_tone(self.history_label, f"{t('gaming.history', lang)} · {history.get('sample_count', 0)} samples", "muted")
 
     def _fill_profile_fields(self) -> None:
         game_id = self.game_combo.currentData()
@@ -178,5 +211,5 @@ class GamingPage(ScrollPage):
 
     def _on_saved(self, result: dict) -> None:
         self.save_btn.setEnabled(True)
-        self.save_result.setText(t("gaming.subtitle", self.lang))
+        set_tone(self.save_result, f"✓ {t('common.success', self.lang)}", "success")
         self.refresh()

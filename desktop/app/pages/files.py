@@ -5,10 +5,10 @@ import base64
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QPixmap
-from PySide6.QtWidgets import QComboBox, QDialog, QInputDialog, QLineEdit, QTreeWidgetItem, QVBoxLayout
+from PySide6.QtWidgets import QComboBox, QDialog, QHBoxLayout, QInputDialog, QLineEdit, QTreeWidgetItem, QVBoxLayout
 
 from ...core.i18n import t
-from ..widgets import ScrollPage, card, confirm_dialog, hbox, make_button, make_label, scroll_tree
+from ..widgets import ScrollPage, card, confirm_dialog, hbox, make_button, make_label, scroll_tree, set_tone
 from ..workers import run_async
 from .common import error_text, fmt_bytes, fmt_num, fmt_time
 
@@ -36,19 +36,31 @@ class FilesPage(ScrollPage):
         self.order_combo = QComboBox()
         self.order_combo.addItem("Newest first", "desc")
         self.order_combo.addItem("Oldest first", "asc")
-        self.refresh_btn = make_button(t("common.refresh", self.lang), on_click=self.refresh)
-        self.add_layout(hbox(self.kind_combo, self.search, self.sort_combo, self.order_combo, self.refresh_btn))
+        self.refresh_btn = make_button(t("common.refresh", self.lang), on_click=self.refresh, icon="refresh", icon_color=self._text_color())
+        filters = QHBoxLayout()
+        filters.setSpacing(8)
+        filters.addWidget(self.kind_combo)
+        filters.addWidget(self.search, 1)
+        filters.addWidget(self.sort_combo)
+        filters.addWidget(self.order_combo)
+        filters.addWidget(self.refresh_btn)
+        self.add_layout(filters)
 
         self.info_label = make_label("", "Muted", wrap=True)
         self.add(self.info_label)
 
-        list_card, list_layout = card(t("files.title", self.lang))
+        list_card, list_layout = card(t("files.library", self.lang))
         self.tree = scroll_tree()
         self.tree.setColumnCount(5)
         self.tree.setHeaderLabels(["Name", "Kind", "Size", "Modified", "Path"])
         self.tree.setMinimumHeight(300)
         self.tree.itemSelectionChanged.connect(self._update_buttons)
         list_layout.addWidget(self.tree)
+        self.empty_label = make_label(t("files.empty", self.lang), "Muted")
+        self.empty_label.setAlignment(Qt.AlignCenter)
+        self.empty_label.setMinimumHeight(160)
+        self.empty_label.setVisible(False)
+        list_layout.addWidget(self.empty_label)
         self.preview_btn = make_button("Preview", on_click=self.preview)
         self.delete_btn = make_button(t("common.delete", self.lang), "Danger", self.delete_selected)
         self.move_btn = make_button("Move", on_click=self.move_selected)
@@ -59,6 +71,10 @@ class FilesPage(ScrollPage):
         self.add(list_card)
         self.finish()
         self._update_buttons()
+
+    def _text_color(self) -> str:
+        colors = ((getattr(self.main, "_theme", None) or {}).get("colors") or {})
+        return colors.get("text", "#f6f1e9")
 
     def on_show(self) -> None:
         self.refresh()
@@ -79,7 +95,7 @@ class FilesPage(ScrollPage):
     def _on_error(self, message: str) -> None:
         self._busy = False
         self.refresh_btn.setEnabled(True)
-        self.result_label.setText(f"✕ {error_text(message)}")
+        set_tone(self.result_label, f"✕ {error_text(message)}", "error")
 
     def _on_data(self, data: dict) -> None:
         self._busy = False
@@ -97,6 +113,8 @@ class FilesPage(ScrollPage):
             row.setData(0, Qt.UserRole, item["path"])
             self.tree.addTopLevelItem(row)
         self.tree.resizeColumnToContents(0)
+        self.tree.setVisible(bool(self._files))
+        self.empty_label.setVisible(not self._files)
         free = fmt_bytes(data.get("disk_free_bytes"))
         total = fmt_bytes(data.get("disk_total_bytes"))
         self.info_label.setText(
@@ -134,6 +152,8 @@ class FilesPage(ScrollPage):
         dialog.setWindowTitle(str(data.get("name") or "Preview"))
         dialog.resize(780, 580)
         layout = QVBoxLayout(dialog)
+        layout.setContentsMargins(18, 18, 18, 18)
+        layout.setSpacing(12)
         encoded = data.get("inline_base64") or data.get("thumbnail_base64")
         if encoded:
             pixmap = QPixmap()
@@ -193,5 +213,5 @@ class FilesPage(ScrollPage):
             text = f"✓ {result.get('file_name')} queued for Telegram delivery"
         else:
             text = "✓ Done"
-        self.result_label.setText(text)
+        set_tone(self.result_label, text, "success")
         self.refresh()

@@ -15,12 +15,18 @@ if __package__ in (None, ""):
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from desktop.app.main_window import MainWindow  # noqa: E402
+from desktop.core.updater import cleanup_old_versions  # noqa: E402
 
 
 def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    try:
+        cleanup_old_versions()
+    except Exception:
+        logging.getLogger("pcly.desktop").exception("failed to clean up old update files")
     app = QApplication(sys.argv)
     app.setApplicationName("PCly")
+    app.setApplicationDisplayName("PCly")
     app.setStyle("Fusion")
     window = MainWindow()
     window.show()

@@ -1,10 +1,12 @@
 """Hardware Monitor page: real sensor details from psutil and LibreHardwareMonitor."""
 from __future__ import annotations
 
+from PySide6.QtWidgets import QGridLayout
+
 from ...core.i18n import t
-from ..widgets import ScrollPage, card, fill_table, hbox, make_button, make_label, make_table
+from ..widgets import ScrollPage, card, fill_table, make_badge, make_button, make_label, make_table, set_badge_variant, set_tone
 from ..workers import run_async
-from .common import as_number, fmt_num
+from .common import fmt_num
 
 
 class HardwarePage(ScrollPage):
@@ -15,29 +17,36 @@ class HardwarePage(ScrollPage):
         self.lang = main.lang
         self._busy = False
 
-        self.page_title(t("hardware.title", self.lang), t("hardware.subtitle", self.lang))
-        self.source_badge = make_label("", "Badge")
-        self.refresh_btn = make_button(t("common.refresh", self.lang), on_click=self.refresh)
-        self.add_layout(hbox(self.source_badge, None, self.refresh_btn))
-        self.error_label = make_label("", "Muted")
+        header = self.page_title(t("hardware.title", self.lang), t("hardware.subtitle", self.lang))
+        self.source_badge = make_badge("", "muted")
+        self.refresh_btn = make_button(t("common.refresh", self.lang), on_click=self.refresh, icon="refresh", icon_color=self._text_color())
+        header.add_action(self.source_badge)
+        header.add_action(self.refresh_btn)
+        self.error_label = make_label("", "Muted", wrap=True)
         self.add(self.error_label)
 
-        self.cpu_card, cpu_layout = card(t("hardware.devices", self.lang), "CPU")
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(12)
+        grid.setVerticalSpacing(12)
+        self.cpu_card, cpu_layout = card("CPU", "Processor")
         self.cpu_label = make_label("", wrap=True)
         cpu_layout.addWidget(self.cpu_label)
-        self.add(self.cpu_card)
+        grid.addWidget(self.cpu_card, 0, 0)
 
-        self.gpu_card, gpu_layout = card("", "GPU")
+        self.gpu_card, gpu_layout = card("GPU", "Graphics")
         self.gpu_label = make_label("", wrap=True)
         gpu_layout.addWidget(self.gpu_label)
-        self.add(self.gpu_card)
+        grid.addWidget(self.gpu_card, 0, 1)
 
-        self.mem_card, mem_layout = card("", "RAM / SSD")
+        self.mem_card, mem_layout = card("RAM / SSD", "Memory & storage")
         self.mem_label = make_label("", wrap=True)
         mem_layout.addWidget(self.mem_label)
-        self.add(self.mem_card)
+        grid.addWidget(self.mem_card, 0, 2)
+        for column in range(3):
+            grid.setColumnStretch(column, 1)
+        self.add_layout(grid)
 
-        self.fans_card, fans_layout = card(t("hardware.sensors", self.lang), t("hardware.sensors", self.lang))
+        self.fans_card, fans_layout = card(t("hardware.fans", self.lang), "Cooling")
         self.fans_label = make_label("", wrap=True)
         fans_layout.addWidget(self.fans_label)
         self.add(self.fans_card)
@@ -48,6 +57,10 @@ class HardwarePage(ScrollPage):
         sensors_layout.addWidget(self.sensors_table)
         self.add(sensors_card)
         self.finish()
+
+    def _text_color(self) -> str:
+        colors = ((getattr(self.main, "_theme", None) or {}).get("colors") or {})
+        return colors.get("text", "#f6f1e9")
 
     def on_show(self) -> None:
         self.refresh()
@@ -63,7 +76,7 @@ class HardwarePage(ScrollPage):
     def _on_error(self, message: str) -> None:
         self._busy = False
         self.refresh_btn.setEnabled(True)
-        self.error_label.setText(message)
+        set_tone(self.error_label, f"✕ {message}", "error")
 
     def _on_data(self, data: dict) -> None:
         self._busy = False
@@ -73,10 +86,15 @@ class HardwarePage(ScrollPage):
         sources = data.get("sources", {})
         lhm = bool(sources.get("librehardwaremonitor"))
         self.source_badge.setText(("LibreHardwareMonitor ✓" if lhm else "LibreHardwareMonitor ✕") + " · psutil ✓")
+        set_badge_variant(self.source_badge, "success" if lhm else "muted")
         if lhm:
-            self.error_label.setText(data.get("hostname", "") + " · " + data.get("os", ""))
+            set_tone(self.error_label, f"{data.get('hostname', '')} · {data.get('os', '')}", "muted")
         else:
-            self.error_label.setText(f"{data.get('hostname', '')} · {sources.get('lhm_error') or 'lhm_not_installed'} — {t('hardware.subtitle', lang)}")
+            set_tone(
+                self.error_label,
+                f"{data.get('hostname', '')} · {sources.get('lhm_error') or 'lhm_not_installed'} — {t('hardware.subtitle', lang)}",
+                "muted",
+            )
 
         cpu = data.get("cpu", {})
         cores = cpu.get("cores")
@@ -136,3 +154,7 @@ class HardwarePage(ScrollPage):
         fill_table(self.sensors_table, rows)
         if not rows:
             self.sensors_table.setRowCount(1)
+            from PySide6.QtWidgets import QTableWidgetItem
+
+            item = QTableWidgetItem(f"{t('hardware.sensors', lang)}: {na}")
+            self.sensors_table.setItem(0, 0, item)
