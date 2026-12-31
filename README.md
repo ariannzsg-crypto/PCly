@@ -59,6 +59,13 @@ All commands run from the `PCly/` folder.
 3. Enter the connection code in the desktop app and press **Connect this PC**.
 4. The computer receives its own device credential. You can revoke it later from the bot or the web panel.
 
+## Desktop design
+
+- Frameless dark shell with a custom title bar: PCly brand on the start side, quick actions (updates, connection, language) and window controls on the end side; drag the bar to move, double-click to maximize, drag window edges to resize.
+- Sidebar groups every page under section headers (Overview, Monitoring, Control, Tools) with a violet active pill, and a footer status card that shows the installed version and the live update state (idle, checking, update available, downloading, ready to install, error) plus the device link status.
+- The default **Midnight Glass** theme is near-black with a violet primary (`#7c5cff`), teal positive accent (`#2dd4a8`) and dense reference-style components: ring-gauge stat tiles, sparklines, sensor table with favourites, recording quality slider, RGB device preview and swatches, and grouped rows.
+- All 8 bundled themes remain selectable, custom themes can still be created/imported/exported, and the light display mode stays readable. The whole shell is RTL-first: switching to Persian mirrors the sidebar, title bar, cards and inputs.
+
 ## Desktop in-app updates
 
 The desktop app checks GitHub Releases (`ariannzsg-crypto/PCly`, `/releases/latest`) against `APP_VERSION` in `desktop/core/config.py`.
