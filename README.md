@@ -5,7 +5,7 @@ PCly is a remote PC control ecosystem made of four parts:
 | Part | Folder | Stack | What it does |
 | --- | --- | --- | --- |
 | PCly Core | `server/` | FastAPI, SQLAlchemy async, WebSocket | Accounts, devices, realtime relay, connection codes, notifications, email |
-| PCly Desktop | `desktop/` | Python, PySide6 | Windows agent + glass UI: telemetry, hardware, gaming, recording, RGB, fans, network, files |
+| PCly Desktop | `desktop/` | Python, PySide6 | Windows agent + violet/teal UI with bundled Persian typography: telemetry, hardware, gaming, recording, RGB, fans, network, files |
 | PCly Web | `web/` | Next.js 15, React 19, TypeScript | Browser control panel with themes, fa/en, RTL/LTR |
 | PCly Master Bot | `telegram_bot/` | python-telegram-bot | Telegram control, connection codes, approvals, reports |
 
@@ -65,6 +65,33 @@ All commands run from the `PCly/` folder.
 - Sidebar groups every page under section headers (Overview, Monitoring, Control, Tools) with a violet active pill, and a footer status card that shows the installed version and the live update state (idle, checking, update available, downloading, ready to install, error) plus the device link status.
 - The default **Midnight Glass** theme is near-black with a violet primary (`#7c5cff`), teal positive accent (`#2dd4a8`) and dense reference-style components: ring-gauge stat tiles, sparklines, sensor table with favourites, recording quality slider, RGB device preview and swatches, and grouped rows.
 - All 8 bundled themes remain selectable, custom themes can still be created/imported/exported, and the light display mode stays readable. The whole shell is RTL-first: switching to Persian mirrors the sidebar, title bar, cards and inputs.
+
+- Persian typography uses the bundled **Vazirmatn** family (Regular/Medium/SemiBold/Bold/ExtraBold, SIL Open Font License 1.1) from `desktop/assets/fonts/`; `desktop/app/fonts.py` registers every weight at startup with `QFontDatabase.addApplicationFont`, the RTL stylesheet and painted charts use Vazirmatn first with Segoe UI/Tahoma fallbacks, and letter-spacing is removed on Persian headings. Latin UI keeps Segoe UI. The font folder and `shared/themes.json` are bundled into the portable exe and resolved through `sys._MEIPASS` when frozen.
+
+## Release notes — v1.1.0
+
+- **Violet/teal shell rework**: near-black Midnight Glass theme with violet primary and teal accent, frameless custom title bar, grouped RTL-first sidebar with a footer status card (version + live update state), dense reference-style components across all 13 pages.
+- **Prettier Persian typography**: bundled Vazirmatn font family (OFL 1.1) loaded at startup for headings, nav, body, buttons, inputs, tables and painted charts, with tuned sizes/weights for RTL; English keeps Segoe UI.
+- **In-app updates**: GitHub Releases check, release notes, verified download with progress/cancel, and swap-on-restart self-install for the packaged Windows exe (source runs are never replaced).
+- **Portable Windows build**: `PCly.exe` built with PyInstaller (`--onefile --windowed`) and published with a `PCly.exe.sha256` checksum asset.
+
+## Building the portable Windows exe
+
+```bash
+.venv/Scripts/python.exe -m pip install pyinstaller
+.venv/Scripts/python.exe -m PyInstaller --noconfirm --clean --onefile --windowed --name PCly ^
+  --add-data "shared/themes.json;shared" ^
+  --add-data "desktop/assets/fonts;desktop/assets/fonts" ^
+  desktop/main.py
+```
+
+The build lands in `dist/PCly.exe` (`build/`, `dist/` and `*.spec` are git-ignored). Smoke-test the packaged app headlessly; it writes `smoke.json` (version, language, loaded fonts, theme catalog, pages) and a screenshot, then exits:
+
+```bash
+set PCLY_CONFIG_DIR=%TEMP%\pcly-smoke
+set QT_QPA_PLATFORM=offscreen
+dist\PCly.exe --smoke-test %TEMP%\pcly-smoke
+```
 
 ## Desktop in-app updates
 
