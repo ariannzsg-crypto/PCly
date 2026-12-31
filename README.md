@@ -104,11 +104,15 @@ The desktop app checks GitHub Releases (`ariannzsg-crypto/PCly`, `/releases/late
 - When running from source (`sys.frozen` is false), automatic installation is disabled: the app explains this and offers to open the release page instead.
 - Optional: set `GITHUB_TOKEN` in the environment to raise GitHub API rate limits. Network errors, timeouts, rate limits and malformed responses are reported in the UI without blocking the app.
 
+## Deployment
+
+PCly Core (FastAPI + WebSockets) and the PCly Web panel both run on Vercel, with Neon Postgres from the Vercel Marketplace; the Telegram bot runs as a separate always-on process. See `docs/DEPLOYMENT.md` for the two Vercel projects (`pcly-core` at the repo root with `app.py` + `vercel.json`, `pcly-web` at `web/`), the environment variables, and the realtime limits of Vercel Functions (WebSocket connections close at the 300 s Hobby maximum duration and the desktop agent reconnects automatically; the in-memory Hub lives per function instance).
+
 ## Environment variables
 
 See `.env.example` for the full list. Important ones:
 
-- `DATABASE_URL` — SQLite locally, PostgreSQL in production (`postgresql+asyncpg://...`)
+- `DATABASE_URL` — SQLite locally, PostgreSQL in production (`postgresql+asyncpg://...`; plain `postgresql://` URLs from Neon/Render are converted automatically, including `sslmode` and pooler settings)
 - `JWT_SECRET`, `BOT_API_SECRET` — long random strings
 - `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `EMAIL_ENABLED`, `PUBLIC_WEB_URL` — email notifications
 - `BOT_TOKEN` — Telegram bot token (bot process only)
@@ -150,7 +154,7 @@ cd web && npm run build
 - `docs/ARCHITECTURE.md` — components, data flow, protocol
 - `docs/SECURITY.md` — auth, isolation, confirmations, secrets
 - `docs/API.md` — REST and WebSocket endpoints
-- `docs/DEPLOYMENT.md` — Render (server + PostgreSQL), Vercel (web), bot hosting
+- `docs/DEPLOYMENT.md` — Vercel (PCly Core + PCly Web), Neon Postgres, bot hosting, and the Vercel realtime limits
 
 ## Security notes
 
