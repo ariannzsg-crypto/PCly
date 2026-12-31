@@ -4,6 +4,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import logging
 import os
 import platform
 import threading
@@ -12,9 +13,17 @@ from pathlib import Path
 from typing import Any
 
 APP_NAME = "PCly"
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.2.0"
 
 MACHINE_CODE_FILE = "machine_code.txt"
+
+CONFIG_VERSION = 2
+DEFAULT_SERVER_URL = "https://pcly-core.vercel.app"
+DEFAULT_RELAY_URL = "wss://pcly-core.vercel.app"
+LEGACY_DEFAULT_SERVER_URL = "http://127.0.0.1:8000"
+LEGACY_DEFAULT_RELAY_URL = "ws://127.0.0.1:8000"
+
+log = logging.getLogger("pcly.config")
 
 
 def config_dir() -> Path:
@@ -46,10 +55,11 @@ def default_recording_dir() -> str:
     return str(base / "PCly")
 
 
-def default_config() -> dict[str, Any]:
+def _base_config() -> dict[str, Any]:
     return {
-        "server_url": os.environ.get("PCLY_SERVER_URL", "http://127.0.0.1:8000"),
-        "relay_url": os.environ.get("PCLY_RELAY_URL", "ws://127.0.0.1:8000"),
+        "config_version": CONFIG_VERSION,
+        "server_url": DEFAULT_SERVER_URL,
+        "relay_url": DEFAULT_RELAY_URL,
         "device_id": None,
         "device_token": None,
         "device_name": platform.node() or "Windows PC",
@@ -98,6 +108,42 @@ def default_config() -> dict[str, Any]:
     }
 
 
+def _apply_env_overrides(data: dict[str, Any]) -> None:
+    server_url = os.environ.get("PCLY_SERVER_URL", "").strip()
+    if server_url:
+        data["server_url"] = server_url
+    relay_url = os.environ.get("PCLY_RELAY_URL", "").strip()
+    if relay_url:
+        data["relay_url"] = relay_url
+
+
+def default_config() -> dict[str, Any]:
+    data = _base_config()
+    _apply_env_overrides(data)
+    return data
+
+
+def migrate_config(stored: dict[str, Any]) -> bool:
+    """Migrate pre-1.2 configs that still store the old localhost defaults.
+
+    Only values equal to the old defaults are replaced, so custom server and
+    relay URLs survive the upgrade. Returns True when the stored mapping was
+    changed and should be written back to disk.
+    """
+    try:
+        version = int(stored.get("config_version", 0))
+    except (TypeError, ValueError):
+        version = 0
+    if version >= CONFIG_VERSION:
+        return False
+    if stored.get("server_url") == LEGACY_DEFAULT_SERVER_URL:
+        stored["server_url"] = DEFAULT_SERVER_URL
+    if stored.get("relay_url") == LEGACY_DEFAULT_RELAY_URL:
+        stored["relay_url"] = DEFAULT_RELAY_URL
+    stored["config_version"] = CONFIG_VERSION
+    return True
+
+
 def _deep_merge(base: dict, override: dict) -> dict:
     result = copy.deepcopy(base)
     for key, value in override.items():
@@ -117,13 +163,21 @@ class Config:
 
     def load(self) -> None:
         with self._lock:
+            self._data = _base_config()
             if self.path.exists():
                 try:
                     stored = json.loads(self.path.read_text(encoding="utf-8"))
-                    if isinstance(stored, dict):
-                        self._data = _deep_merge(default_config(), stored)
                 except (OSError, ValueError):
-                    self._data = default_config()
+                    stored = None
+                if isinstance(stored, dict):
+                    migrated = migrate_config(stored)
+                    self._data = _deep_merge(_base_config(), stored)
+                    if migrated:
+                        try:
+                            self.save()
+                        except OSError:
+                            log.warning("failed to persist migrated config at %s", self.path)
+            _apply_env_overrides(self._data)
 
     def save(self) -> None:
         with self._lock:

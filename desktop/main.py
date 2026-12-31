@@ -40,6 +40,9 @@ def _write_smoke_result(app: QApplication, window: MainWindow, out_dir: Path) ->
             "catalog": str(CATALOG_PATH),
             "catalog_exists": CATALOG_PATH.exists(),
             "theme": effective_theme(window.config.get_path("theme", {}) or {})["id"],
+            "server_url": window.config.get_path("server_url"),
+            "relay_url": window.config.get_path("relay_url"),
+            "config_version": window.config.get_path("config_version"),
             "pages": sorted(window.pages.keys()),
             "screenshot": str(shot),
         })

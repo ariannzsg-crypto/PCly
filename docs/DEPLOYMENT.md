@@ -85,7 +85,7 @@ On each Windows PC:
 
 1. Download the latest `PCly.exe` from GitHub Releases (or run from source: install Python 3.11 and `pip install -r requirements-desktop.txt`, then `python -m desktop.main`).
 2. Optional: install FFmpeg and add it to PATH (or set `FFMPEG_PATH`), install OpenRGB and start its SDK server, place `LibreHardwareMonitorLib.dll` in `desktop/drivers/` or set `PCLY_LHM_DLL`.
-3. Open **Device Connection**, set the server address to `https://<server-domain>` and the relay to `wss://<server-domain>` (or edit `%APPDATA%/PCly/config.json`), then press **New request**. Send the 6-character request code to the bot (or `/connect CODE`) to approve it, enter the 12-character connection code the bot returns, and press **Connect this PC**.
+3. The default build points at the hosted PCly Core (`https://pcly-core.vercel.app` / `wss://pcly-core.vercel.app`); for your own deployment, open **Device Connection**, set the server and relay URLs under **Server endpoints** (or use `PCLY_SERVER_URL` / `PCLY_RELAY_URL`, or edit `%APPDATA%/PCly/config.json`), then press **New request**. Send the 6-character request code to the bot (or `/connect CODE`) to approve it, enter the 12-character connection code the bot returns, and press **Connect this PC**.
 
 ## Email with Resend
 

@@ -77,6 +77,31 @@ class ConnectionPage(ScrollPage):
             steps_col.addLayout(hbox(make_chip(number, "accent"), make_label(t(key, self.lang), "ValueLabel", wrap=True), spacing=9))
         steps_layout.addLayout(steps_col)
         left_col.addWidget(steps_card)
+
+        endpoints_card, endpoints_layout = card(
+            t("connection.endpoints_title", self.lang),
+            t("connection.endpoints_subtitle", self.lang),
+        )
+        endpoints_grid = QGridLayout()
+        endpoints_grid.setHorizontalSpacing(18)
+        endpoints_grid.setVerticalSpacing(9)
+        endpoints_grid.setColumnStretch(1, 1)
+        self.server_edit = QLineEdit()
+        self.relay_edit = QLineEdit()
+        for edit in (self.server_edit, self.relay_edit):
+            edit.setMinimumHeight(38)
+        endpoints_grid.addWidget(make_label(t("connection.server_url", self.lang), "KeyLabel"), 0, 0)
+        endpoints_grid.addWidget(self.server_edit, 0, 1)
+        endpoints_grid.addWidget(make_label(t("connection.relay_url", self.lang), "KeyLabel"), 1, 0)
+        endpoints_grid.addWidget(self.relay_edit, 1, 1)
+        endpoints_layout.addLayout(endpoints_grid)
+        self.save_endpoints_btn = make_button(
+            t("connection.save_endpoints", self.lang), "Primary", self.save_endpoints, icon="check", icon_color="#ffffff"
+        )
+        endpoints_layout.addLayout(hbox(self.save_endpoints_btn, None))
+        self.endpoints_result = make_label("", "Muted", wrap=True)
+        endpoints_layout.addWidget(self.endpoints_result)
+        left_col.addWidget(endpoints_card)
         left_col.addStretch(1)
         columns.addLayout(left_col, 3)
 
@@ -102,10 +127,29 @@ class ConnectionPage(ScrollPage):
         columns.addWidget(request_card, 2)
         self.add_layout(columns)
         self.finish()
+        self._sync_endpoint_fields()
         self._update_status()
 
     def on_show(self) -> None:
+        self._sync_endpoint_fields()
         self._update_status()
+
+    def _sync_endpoint_fields(self) -> None:
+        self.server_edit.setText(str(self.config.get_path("server_url") or ""))
+        self.relay_edit.setText(str(self.config.get_path("relay_url") or ""))
+
+    def save_endpoints(self) -> None:
+        server = self.server_edit.text().strip().rstrip("/")
+        relay = self.relay_edit.text().strip().rstrip("/")
+        if not server.startswith(("http://", "https://")) or not relay.startswith(("ws://", "wss://")):
+            set_tone(self.endpoints_result, f"✕ {t('connection.endpoints_invalid', self.lang)}", "error")
+            return
+        self.config.update({"server_url": server, "relay_url": relay})
+        self.server_edit.setText(server)
+        self.relay_edit.setText(relay)
+        set_tone(self.endpoints_result, f"✓ {t('connection.endpoints_saved', self.lang)}", "success")
+        self._update_status()
+        self.main.agent.reconnect()
 
     def _update_status(self) -> None:
         lang = self.lang

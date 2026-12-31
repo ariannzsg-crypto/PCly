@@ -68,6 +68,13 @@ All commands run from the `PCly/` folder.
 
 - Persian typography uses the bundled **Vazirmatn** family (Regular/Medium/SemiBold/Bold/ExtraBold, SIL Open Font License 1.1) from `desktop/assets/fonts/`; `desktop/app/fonts.py` registers every weight at startup with `QFontDatabase.addApplicationFont`, the RTL stylesheet and painted charts use Vazirmatn first with Segoe UI/Tahoma fallbacks, and letter-spacing is removed on Persian headings. Latin UI keeps Segoe UI. The font folder and `shared/themes.json` are bundled into the portable exe and resolved through `sys._MEIPASS` when frozen.
 
+## Release notes — v1.2.0
+
+- **Hosted PCly Core out of the box**: the desktop app now defaults to `https://pcly-core.vercel.app` (REST) and `wss://pcly-core.vercel.app` (WebSocket relay), so new installs connect to the hosted web panel and the Telegram bot (`@Pclymasterbot`) without manual configuration.
+- **Automatic migration for existing installs**: configs that still store the old localhost defaults (`http://127.0.0.1:8000` / `ws://127.0.0.1:8000`) are migrated once on startup to the hosted endpoints; custom server or relay URLs are kept. The migration stamps `config_version: 2`, so switching back to localhost later is respected.
+- **Editable endpoints**: the Device Connection page now lets you view and change the server and relay URLs directly; `PCLY_SERVER_URL` / `PCLY_RELAY_URL` environment variables also override the stored values.
+- **In-app update**: v1.1.0 installs see v1.2.0 in Settings → Updates and can install it in place.
+
 ## Release notes — v1.1.0
 
 - **Violet/teal shell rework**: near-black Midnight Glass theme with violet primary and teal accent, frameless custom title bar, grouped RTL-first sidebar with a footer status card (version + live update state), dense reference-style components across all 13 pages.
@@ -80,6 +87,7 @@ All commands run from the `PCly/` folder.
 ```bash
 .venv/Scripts/python.exe -m pip install pyinstaller
 .venv/Scripts/python.exe -m PyInstaller --noconfirm --clean --onefile --windowed --name PCly ^
+  --paths . ^
   --add-data "shared/themes.json;shared" ^
   --add-data "desktop/assets/fonts;desktop/assets/fonts" ^
   desktop/main.py
@@ -116,6 +124,7 @@ See `.env.example` for the full list. Important ones:
 - `JWT_SECRET`, `BOT_API_SECRET` — long random strings
 - `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `EMAIL_ENABLED`, `PUBLIC_WEB_URL` — email notifications
 - `BOT_TOKEN` — Telegram bot token (bot process only)
+- `PCLY_SERVER_URL`, `PCLY_RELAY_URL` — override the desktop app's server and relay endpoints (defaults: `https://pcly-core.vercel.app`, `wss://pcly-core.vercel.app`)
 - `NEXT_PUBLIC_PCLY_API_URL`, `NEXT_PUBLIC_PCLY_WS_URL` — web panel endpoints
 
 ## What is real and what is not
