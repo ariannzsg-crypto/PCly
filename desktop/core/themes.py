@@ -3,11 +3,26 @@ from __future__ import annotations
 
 import copy
 import json
+import sys
 from pathlib import Path
 from typing import Any
 
-CATALOG_PATH = Path(__file__).resolve().parents[2] / "shared" / "themes.json"
 DEFAULT_THEME_ID = "midnight-glass"
+
+
+def _catalog_path() -> Path:
+    """Locate shared/themes.json in source runs and PyInstaller onefile builds."""
+    candidates: list[Path] = []
+    if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
+        candidates.append(Path(sys._MEIPASS) / "shared" / "themes.json")
+    candidates.append(Path(__file__).resolve().parents[2] / "shared" / "themes.json")
+    for candidate in candidates:
+        if candidate.exists():
+            return candidate
+    return candidates[-1]
+
+
+CATALOG_PATH = _catalog_path()
 
 FALLBACK_THEME = {
     "id": DEFAULT_THEME_ID,
@@ -218,11 +233,40 @@ QCheckBox::indicator {{ width: 18px; height: 18px; border-radius: 5px; border: 1
 QCheckBox::indicator:checked {{ background: {primary}; border-color: {accent}; }}
 """
 
+    font_stack = (
+        '"Vazirmatn", "Segoe UI", "Tahoma", sans-serif'
+        if rtl
+        else '"Segoe UI", "Vazirmatn", "Tahoma", sans-serif'
+    )
+    base_font_size = "13.5px" if rtl else "13px"
+    brand_size = "17px" if rtl else "16px"
+    kicker_size = "10px" if rtl else "9px"
+    kicker_spacing = "0.1px" if rtl else "1.4px"
+    sidebar_section_size = "10px" if rtl else "9px"
+    sidebar_section_spacing = "0.2px" if rtl else "1.3px"
+    nav_size = "13px" if rtl else "12.5px"
+    status_title_size = "12.5px" if rtl else "12px"
+    status_detail_size = "11.5px" if rtl else "11px"
+    page_title_size = "25px" if rtl else "23px"
+    page_subtitle_size = "13px" if rtl else "12.5px"
+    section_title_size = "15px" if rtl else "14px"
+    card_subtitle_size = "12px" if rtl else "11.5px"
+    section_label_spacing = "0.2px" if rtl else "1.2px"
+    key_label_size = "12.5px" if rtl else "12px"
+    value_label_size = "13.5px" if rtl else "13px"
+    metric_title_size = "12.5px" if rtl else "12px"
+    metric_value_size = "26px" if rtl else "25px"
+    metric_unavailable_size = "13.5px" if rtl else "13px"
+    metric_sub_size = "11.5px" if rtl else "11px"
+    badge_size = "11px" if rtl else "10.5px"
+    table_head_size = "11px" if rtl else "10.5px"
+    small_button_size = "12px" if rtl else "11.5px"
+
     return f"""
 QWidget {{
     color: {text};
-    font-family: "Segoe UI", "Vazirmatn", "Tahoma", sans-serif;
-    font-size: 13px;
+    font-family: {font_stack};
+    font-size: {base_font_size};
 }}
 QMainWindow {{ background: transparent; }}
 QDialog, QMessageBox, QInputDialog {{ background: {bg_alt}; }}
@@ -233,8 +277,8 @@ QWidget#Root, QScrollArea, QScrollArea#PageScroll, QStackedWidget, QWidget#PageI
 
 /* ---------- title bar ---------- */
 QWidget#TitleBar {{ background: transparent; }}
-QLabel#TitleBrand {{ font-size: 16px; font-weight: 800; letter-spacing: 0.2px; color: {text}; }}
-QLabel#TitleKicker {{ color: {muted}; font-size: 9px; font-weight: 700; letter-spacing: 1.4px; }}
+QLabel#TitleBrand {{ font-size: {brand_size}; font-weight: 800; letter-spacing: 0.2px; color: {text}; }}
+QLabel#TitleKicker {{ color: {muted}; font-size: {kicker_size}; font-weight: 700; letter-spacing: {kicker_spacing}; }}
 QPushButton#WinButton, QPushButton#TitleIcon {{
     background: transparent;
     border: 1px solid transparent;
@@ -258,7 +302,7 @@ QFrame#Sidebar {{
     border: none;
     border-{end_side}: 1px solid {border};
 }}
-QLabel#SidebarSection {{ color: {muted}; font-size: 9px; font-weight: 700; letter-spacing: 1.3px; padding: 10px 10px 4px 10px; }}
+QLabel#SidebarSection {{ color: {muted}; font-size: {sidebar_section_size}; font-weight: 700; letter-spacing: {sidebar_section_spacing}; padding: 10px 10px 4px 10px; }}
 QScrollArea#NavScroll, QWidget#NavInner {{ background: transparent; border: none; }}
 QPushButton#NavButton {{
     text-align: {text_align};
@@ -268,7 +312,7 @@ QPushButton#NavButton {{
     padding: 8px 11px;
     color: {muted};
     font-weight: 600;
-    font-size: 12.5px;
+    font-size: {nav_size};
 }}
 QPushButton#NavButton:hover {{ background: {neutral_hover}; color: {text}; }}
 QPushButton#NavButton:checked {{
@@ -291,8 +335,8 @@ QFrame#StatusCard[state="error"] {{
     border: 1px solid {_rgba(danger, 0.40)};
 }}
 QFrame#StatusCard:hover {{ border-color: {_rgba(primary, 0.55)}; }}
-QLabel#StatusTitle {{ font-size: 12px; font-weight: 700; }}
-QLabel#StatusDetail {{ color: {muted}; font-size: 11px; }}
+QLabel#StatusTitle {{ font-size: {status_title_size}; font-weight: 700; }}
+QLabel#StatusDetail {{ color: {muted}; font-size: {status_detail_size}; }}
 QLabel#StatusDot {{
     min-width: 8px; max-width: 8px; min-height: 8px; max-height: 8px;
     border-radius: 4px; background: {muted};
@@ -382,18 +426,18 @@ QFrame#ListRow:hover {{ border-color: {_rgba(primary, 0.42)}; background: {_rgba
 QFrame#ListRow[selected="true"] {{ border-color: {primary}; background: {_rgba(primary, 0.12)}; }}
 
 /* ---------- typography ---------- */
-QLabel#PageTitle {{ font-size: 23px; font-weight: 800; }}
-QLabel#PageSubtitle {{ color: {muted}; font-size: 12.5px; }}
-QLabel#SectionTitle {{ font-size: 14px; font-weight: 700; }}
-QLabel#CardSubtitle {{ color: {muted}; font-size: 11.5px; }}
-QLabel#SectionLabel {{ color: {muted}; font-size: 10px; font-weight: 700; letter-spacing: 1.2px; }}
+QLabel#PageTitle {{ font-size: {page_title_size}; font-weight: 800; }}
+QLabel#PageSubtitle {{ color: {muted}; font-size: {page_subtitle_size}; }}
+QLabel#SectionTitle {{ font-size: {section_title_size}; font-weight: 700; }}
+QLabel#CardSubtitle {{ color: {muted}; font-size: {card_subtitle_size}; }}
+QLabel#SectionLabel {{ color: {muted}; font-size: 10px; font-weight: 700; letter-spacing: {section_label_spacing}; }}
 QLabel#Muted {{ color: {muted}; }}
-QLabel#KeyLabel {{ color: {muted}; font-size: 12px; }}
-QLabel#ValueLabel {{ font-size: 13px; font-weight: 600; }}
-QLabel#MetricTitle {{ color: {muted}; font-size: 12px; font-weight: 600; }}
-QLabel#MetricValue {{ font-size: 25px; font-weight: 800; }}
-QLabel#MetricValue[state="unavailable"] {{ font-size: 13px; font-weight: 600; color: {muted}; }}
-QLabel#MetricSub {{ color: {muted}; font-size: 11px; }}
+QLabel#KeyLabel {{ color: {muted}; font-size: {key_label_size}; }}
+QLabel#ValueLabel {{ font-size: {value_label_size}; font-weight: 600; }}
+QLabel#MetricTitle {{ color: {muted}; font-size: {metric_title_size}; font-weight: 600; }}
+QLabel#MetricValue {{ font-size: {metric_value_size}; font-weight: 800; }}
+QLabel#MetricValue[state="unavailable"] {{ font-size: {metric_unavailable_size}; font-weight: 600; color: {muted}; }}
+QLabel#MetricSub {{ color: {muted}; font-size: {metric_sub_size}; }}
 QLabel#Chip {{
     background: {neutral_fill};
     border: 1px solid {border};
@@ -424,7 +468,7 @@ QLabel[tone="accent"] {{ color: {accent}; }}
 QLabel#Badge, QLabel#BadgeSuccess, QLabel#BadgeSoon, QLabel#BadgeWarning, QLabel#BadgeDanger, QLabel#BadgeMuted {{
     border-radius: 9px;
     padding: 3px 9px;
-    font-size: 10.5px;
+    font-size: {badge_size};
     font-weight: 700;
 }}
 QLabel#Badge {{ background: {_rgba(primary, 0.16)}; color: {accent}; border: 1px solid {_rgba(primary, 0.36)}; }}
@@ -473,7 +517,7 @@ QPushButton#Danger:hover {{ background: {_rgba(danger, 0.16)}; border-color: {da
 QPushButton#Danger:disabled {{ color: {_rgba(muted, 0.55)}; border-color: {_rgba(muted, 0.2)}; background: transparent; }}
 QPushButton#Ghost {{ background: transparent; border-color: transparent; color: {muted}; padding: 6px 10px; }}
 QPushButton#Ghost:hover {{ background: {neutral_hover}; color: {text}; border-color: transparent; }}
-QPushButton#Small, QPushButton[variant="small"] {{ padding: 4px 10px; font-size: 11.5px; border-radius: 7px; }}
+QPushButton#Small, QPushButton[variant="small"] {{ padding: 4px 10px; font-size: {small_button_size}; border-radius: 7px; }}
 
 /* ---------- inputs ---------- */
 QLineEdit, QTextEdit, QPlainTextEdit, QComboBox, QSpinBox, QDoubleSpinBox {{
@@ -561,7 +605,7 @@ QHeaderView::section {{
     border-bottom: 1px solid {border};
     padding: 8px 10px;
     font-weight: 700;
-    font-size: 10.5px;
+    font-size: {table_head_size};
 }}
 QTableCornerButton::section {{ background: transparent; border: none; }}
 

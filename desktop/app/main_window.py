@@ -25,6 +25,7 @@ from ..core.i18n import is_rtl, t
 from ..core.router import CommandRouter
 from ..core.themes import build_qss, effective_theme
 from . import icons
+from .fonts import font_families, load_fonts
 from .pages.connection import ConnectionPage
 from .pages.dashboard import DashboardPage
 from .pages.fan import FanPage
@@ -159,6 +160,7 @@ class TitleBar(QWidget):
 class MainWindow(QMainWindow):
     def __init__(self, config: Config | None = None) -> None:
         super().__init__()
+        load_fonts()
         self.config = config or Config()
         self.lang = str(self.config.get_path("language", "en") or "en")
         self._theme = effective_theme(self.config.get_path("theme", {}) or {})
@@ -249,6 +251,9 @@ class MainWindow(QMainWindow):
         app = QApplication.instance()
         if app is not None:
             app.setLayoutDirection(direction)
+            font = app.font()
+            font.setFamilies(font_families(is_rtl(self.lang)))
+            app.setFont(font)
 
     def _build_ui(self) -> None:
         self._apply_direction()

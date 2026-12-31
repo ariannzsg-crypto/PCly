@@ -15,9 +15,10 @@ from PySide6.QtGui import (
     QPen,
     QRadialGradient,
 )
-from PySide6.QtWidgets import QSizePolicy, QWidget
+from PySide6.QtWidgets import QApplication, QSizePolicy, QWidget
 
 from . import icons
+from .fonts import font_families
 
 
 def _color(value: Any, fallback: str = "#7c5cff") -> QColor:
@@ -31,6 +32,17 @@ def _alpha(color: QColor, alpha: int) -> QColor:
     c = QColor(color)
     c.setAlpha(alpha)
     return c
+
+
+def _ui_font(pixel_size: int, weight: QFont.Weight | None = None) -> QFont:
+    app = QApplication.instance()
+    rtl = app is not None and app.layoutDirection() == Qt.RightToLeft
+    font = QFont()
+    font.setFamilies(font_families(rtl))
+    font.setPixelSize(pixel_size)
+    if weight is not None:
+        font.setWeight(weight)
+    return font
 
 
 def palette_from_theme(theme: dict[str, Any] | None) -> dict[str, QColor]:
@@ -98,10 +110,7 @@ class RingGauge(QWidget):
             path.arcMoveTo(rect, 90)
             path.arcTo(rect, 90, -360.0 * (self._value / 100.0))
             painter.drawPath(path)
-        font = QFont("Segoe UI")
-        font.setPixelSize(max(10, int(self.width() * 0.23)))
-        font.setWeight(QFont.Bold)
-        painter.setFont(font)
+        painter.setFont(_ui_font(max(10, int(self.width() * 0.23)), QFont.Bold))
         painter.setPen(self._text_color)
         painter.drawText(self.rect(), Qt.AlignCenter, self._text)
         painter.end()
@@ -214,9 +223,7 @@ class BarChart(QWidget):
         bar_width = max(6.0, min(34.0, (rect.width() - gap * (count - 1)) / count))
         total_width = bar_width * count + gap * (count - 1)
         start_x = rect.left() + max(0.0, (rect.width() - total_width) / 2.0)
-        font = QFont("Segoe UI")
-        font.setPixelSize(9)
-        painter.setFont(font)
+        painter.setFont(_ui_font(10))
         for index, (label, value) in enumerate(zip((lbl for lbl, _ in self._items), values)):
             x = start_x + index * (bar_width + gap)
             height = max(3.0, (value / peak) * rect.height())
@@ -356,15 +363,10 @@ class ConnectionDiagram(QWidget):
             icons.paint_icon(painter, icon_name, tile.adjusted(8, 8, -8, -8), _alpha(tint, 255 if active else 150), 1.8)
 
             # Labels
-            font = QFont("Segoe UI")
-            font.setPixelSize(12)
-            font.setWeight(QFont.DemiBold)
-            painter.setFont(font)
+            painter.setFont(_ui_font(12, QFont.DemiBold))
             painter.setPen(pal["text"])
             painter.drawText(QRectF(node_x + 46, cy - 17, 120, 16), Qt.AlignLeft | Qt.AlignVCenter, label)
-            small = QFont("Segoe UI")
-            small.setPixelSize(10)
-            painter.setFont(small)
+            painter.setFont(_ui_font(10))
             painter.setPen(pal["success"] if active else pal["muted"])
             status = self._connected_text if active else self._disconnected_text
             painter.drawText(QRectF(node_x + 46, cy + 1, 120, 14), Qt.AlignLeft | Qt.AlignVCenter, status)

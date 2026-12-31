@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 APP_NAME = "PCly"
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.1.0"
 
 MACHINE_CODE_FILE = "machine_code.txt"
 

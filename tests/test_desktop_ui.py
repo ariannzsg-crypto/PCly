@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 import time
@@ -243,3 +244,55 @@ def test_controller_download_failure_and_missing_asset(qt_app, tmp_path, monkeyp
     controller.download()
     assert wait_until(lambda: controller.state == "error")
     assert controller.error_code == "checksum_mismatch"
+
+
+# ---------- bundled Persian typography ----------
+def test_bundled_vazirmatn_fonts_and_rtl_stylesheet(tmp_path, monkeypatch):
+    from desktop.app import fonts
+
+    monkeypatch.setenv("PCLY_CONFIG_DIR", str(tmp_path))
+    folder = ROOT / "desktop" / "assets" / "fonts"
+    for name in ("Regular", "Medium", "SemiBold", "Bold", "ExtraBold"):
+        assert name in "".join(fonts.FONT_FILES) or f"Vazirmatn-{name}.ttf" in fonts.FONT_FILES
+        path = folder / f"Vazirmatn-{name}.ttf"
+        assert path.exists() and path.stat().st_size > 50_000
+    license_text = (folder / "OFL.txt").read_text(encoding="utf-8")
+    assert "SIL Open Font License" in license_text and "Vazirmatn" in license_text
+    assert fonts.font_families(rtl=True)[0] == "Vazirmatn"
+    assert fonts.font_families(rtl=False)[0] == "Segoe UI"
+
+    theme = themes.effective_theme({})
+    ltr = themes.build_qss(theme, {}, rtl=False)
+    rtl = themes.build_qss(theme, {}, rtl=True)
+    assert 'font-family: "Vazirmatn", "Segoe UI", "Tahoma", sans-serif;' in rtl
+    assert 'font-family: "Segoe UI", "Vazirmatn", "Tahoma", sans-serif;' in ltr
+    assert "font-size: 13.5px;" in rtl and "font-size: 13px;" in ltr
+    assert "QLabel#PageTitle { font-size: 25px; font-weight: 800; }" in rtl
+    assert "letter-spacing: 1.2px;" in ltr and "letter-spacing: 1.2px;" not in rtl
+
+
+def test_bundled_font_registers_with_qt(tmp_path):
+    import subprocess
+
+    script = (
+        "import os, sys; os.environ['QT_QPA_PLATFORM']='offscreen';"
+        "from PySide6.QtWidgets import QApplication;"
+        "app = QApplication([]);"
+        "from desktop.app.fonts import load_fonts;"
+        "families = load_fonts();"
+        "print('FAMILIES:' + ','.join(families))"
+    )
+    env = dict(os.environ)
+    env["PCLY_CONFIG_DIR"] = str(tmp_path)
+    env["QT_QPA_PLATFORM"] = "offscreen"
+    env["PYTHONIOENCODING"] = "utf-8"
+    completed = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=str(ROOT),
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert "FAMILIES:Vazirmatn" in completed.stdout
